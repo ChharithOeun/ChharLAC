@@ -623,17 +623,35 @@ end
 function Core.hasSpell(name)
     if (not name) then return false; end
     local okR, res = pcall(function() return AshitaCore:GetResourceManager(); end);
-    if (not okR or not res) then return true; end   -- fail open: let caster try
-    local okS, spell = pcall(function() return res:GetSpellByName(name); end);
-    if (not okS or not spell) then return false; end
+    if (not okR or not res) then return true; end   -- API unreachable: fail open
+    -- Ashita v4 resource lookup needs a language arg: 0=en, 1=ja.  Older
+    -- bindings omit it.  Try both; nil from BOTH means the spell doesn't
+    -- exist in the client's resources (typo or non-era spell) -- treat as
+    -- unlearned so the trainer silently skips it.
+    local spell = nil;
+    local okS1, s1 = pcall(function() return res:GetSpellByName(name, 0); end);
+    if (okS1 and s1) then spell = s1; end
+    if (not spell) then
+        local okS2, s2 = pcall(function() return res:GetSpellByName(name); end);
+        if (okS2 and s2) then spell = s2; end
+    end
+    if (not spell) then return false; end           -- not in resources -> not learned
     local id = spell.Index or spell.Id;
     if (not id) then return false; end
     local okP, player = pcall(function()
         return AshitaCore:GetMemoryManager():GetPlayer();
     end);
-    if (not okP or not player) then return true; end
+    if (not okP or not player) then return true; end  -- player API missing: fail open
+    -- Ashita rule (docs/ASHITA_API.md): HasSpell() is only meaningful after
+    -- HasSpellData() returns true.  Right after login or zone the data
+    -- hasn't arrived yet; failing open here lets the trainer try and the
+    -- server authoritatively says whether the cast is allowed.  Used by
+    -- the chharburst addon already (addons/chharburst/chharburst.lua:184).
+    local okD, hasData = pcall(function() return player:HasSpellData(); end);
+    if (not okD or not hasData) then return true; end
     local okH, has = pcall(function() return player:HasSpell(id); end);
-    return okH and has == true;
+    if (not okH) then return true; end                -- HasSpell API missing: fail open
+    return has == true;
 end
 
 -- Walk a spell list from startIdx and return the first (spell, newIdx) the
