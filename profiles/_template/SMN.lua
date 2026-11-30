@@ -1,7 +1,33 @@
 -- Chharizard SMN - LAC profile (avatars, era)
 local profile = {}; local sets = {}; profile.Sets = sets;
 local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 local Avatar = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/smn_avatar.lua');
+
+-- Hidden trainer: summon -> release loop for Summoning Magic skillup.
+-- Each summon counts as a magic cast attempt, which grants a skillup
+-- roll.  Carbuncle has no MP cost to summon and perpetuation is cheap,
+-- so the cycle is sustainable at low level.  Toggle via
+-- /lac fwd train toggle (silent).  Stops silently if MP too low (handled
+-- by Core.handleRestCycle).
+local smnSpells = { 'Carbuncle' };   -- grows as avatars are learned
+local smnIdx    = 1;
+local function smnTrainer(ply, party)
+    if (Core.handleRestCycle(ply, party)) then return; end
+    local pet = nil;
+    pcall(function() pet = gData.GetPet(); end);
+    if (pet) then
+        -- Avatar is out -- release it.  The server consumes the Release JA
+        -- but it's unrelated to skillup; it just frees us to re-summon.
+        Core.auto('/pet "Release" <me>');
+        return;
+    end
+    local sp, nextIdx = Core.nextLearnedSpell(smnSpells, smnIdx);
+    if (sp) then
+        smnIdx = nextIdx;
+        Core.auto(string.format('/ma "%s" <me>', sp));
+    end
+end
 
 sets.Idle = {
     Head="Nashira Turban", Neck="Uggalepih Pendant", Ear1="Loquac. Earring", Ear2="Moldavite Earring",
@@ -38,10 +64,12 @@ sets.JA["Elemental Siphon"] = { Head="Summoner's Horn" };
 profile.OnLoad = function()
     gSettings.AllowAddSet=true;
     Avatar.hook(); Avatar.hookHUD();
+    Core.registerTrainer(smnTrainer);
     Sub.echo("[Chharizard SMN] loaded (avatar HUD + BP tracker active).");
 end
 profile.OnUnload = function()
     Avatar.unhook();
+    Core.unregisterTrainer(); Core.training = false;
     Sub.echo("[Chharizard SMN] unloaded.");
 end
 
@@ -75,11 +103,13 @@ profile.HandleDefault = function()
     if (gData.GetPlayer().Status == 'Resting') then gFunc.EquipSet(sets.Resting); end
     autoTick();
     Sub.tick(true);
+    Core.trainTick();
 end
 profile.HandleEngaged = function()
     gFunc.EquipSet(sets.TP);
     autoTick();
     Sub.tick(true);
+    Core.trainTick();
 end
 profile.HandleWeaponskill = function() gFunc.EquipSet(sets.WS.Default); end
 profile.HandleAbility = function()
@@ -96,6 +126,7 @@ profile.HandleMidcast = function()
 end
 profile.HandleCommand = function(args)
     if (#args<1) then return; end
+    if (Core.handleCommand(args)) then return; end   -- modes + hidden train
     if (Sub.handleCommand(args)) then return; end
     local sub = args[1]:lower();
     local function tri(f, w)

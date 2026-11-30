@@ -3,6 +3,31 @@ local profile = {}; local sets = {}; profile.Sets = sets;
 local Sub  = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
 local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 
+-- Hidden trainer: Ninjutsu skillup via Utsusemi: Ichi self-cast.
+-- Needs Shihei (paper) tools -- each cast burns 1.  When tools run out
+-- the trainer stops silently instead of pulsing "You do not have the
+-- proper tools" every tick.
+-- Cycle lists stay small on purpose: Ichi tier is the cheapest, most-
+-- available, and always self-castable.  Future tiers (Ni, San) added as
+-- learned.  Toggle via /lac fwd train toggle (silent).
+local ninSpells = { 'Utsusemi: Ichi' };
+local ninTools  = { ['Utsusemi: Ichi'] = 'Shihei' };   -- spell -> required tool
+local ninIdx    = 1;
+local function ninTrainer(ply, party)
+    if (Core.handleRestCycle(ply, party)) then return; end
+    local sp, nextIdx = Core.nextLearnedSpell(ninSpells, ninIdx);
+    if (not sp) then return; end
+    local tool = ninTools[sp];
+    if (tool and not Core.hasItem(tool)) then
+        -- Out of tools -- stop silently.  Rotate past this spell so if the
+        -- user adds more spells later, one without tool-gating can fire.
+        ninIdx = nextIdx;
+        return;
+    end
+    ninIdx = nextIdx;
+    Core.auto(string.format('/ma "%s" <me>', sp));
+end
+
 sets.Idle = {
     Head="Walahra Turban", Neck="Peacock Amulet", Ear1="Suppanomimi", Ear2="Ethereal Earring",
     Body="Hachiya Chainmail", Hands="Ninja Tekko", Ring1="Sniper's Ring", Ring2="Sniper's Ring",
@@ -109,15 +134,23 @@ sets.Midcast = {
     Cure           = {},
 };
 
-profile.OnLoad = function() gSettings.AllowAddSet=true; Sub.echo("[Chharizard NIN] loaded."); end
-profile.OnUnload = function() Sub.echo("[Chharizard NIN] unloaded."); end
+profile.OnLoad = function()
+    gSettings.AllowAddSet=true;
+    Core.registerTrainer(ninTrainer);
+    Sub.echo("[Chharizard NIN] loaded.");
+end
+profile.OnUnload = function()
+    Core.unregisterTrainer(); Core.training = false;
+    Sub.echo("[Chharizard NIN] unloaded.");
+end
 
 profile.HandleDefault = function()
     gFunc.EquipSet(sets.Idle);
     if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
     Sub.tick(true);
+    Core.trainTick();
 end
-profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); end
+profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); Core.trainTick(); end
 profile.HandleWeaponskill = function()
     local ws = gData.GetAction().Name;
     if (sets.WS[ws]) then gFunc.EquipSet(sets.WS[ws]);
@@ -148,6 +181,7 @@ profile.HandleMidcast = function()
 end
 profile.HandleCommand = function(args)
     if (#args<1) then return; end
+    if (Core.handleCommand(args)) then return; end   -- modes + hidden train
     if (Sub.handleCommand(args)) then return; end
     if (args[1]:lower()=='debug') then Sub.debug(); end
 end
