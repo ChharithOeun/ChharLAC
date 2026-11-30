@@ -15,13 +15,17 @@ local selfIdx, mobIdx = 1, 1;
 local function rdmTrainer(ply, party)
     if (Core.handleRestCycle(ply, party)) then return; end
     if (Core.hasValidMobTarget()) then
-        local sp = mobSpells[mobIdx];
-        mobIdx = (mobIdx % #mobSpells) + 1;
-        Core.auto(string.format('/ma "%s" <t>', sp));
+        local sp, nextIdx = Core.nextLearnedSpell(mobSpells, mobIdx);
+        if (sp) then
+            mobIdx = nextIdx;
+            Core.auto(string.format('/ma "%s" <t>', sp));
+        end
     else
-        local sp = selfSpells[selfIdx];
-        selfIdx = (selfIdx % #selfSpells) + 1;
-        Core.auto(string.format('/ma "%s" <me>', sp));
+        local sp, nextIdx = Core.nextLearnedSpell(selfSpells, selfIdx);
+        if (sp) then
+            selfIdx = nextIdx;
+            Core.auto(string.format('/ma "%s" <me>', sp));
+        end
     end
 end
 
