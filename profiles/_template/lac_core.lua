@@ -583,6 +583,39 @@ function Core.unregisterTrainer()
     Core.trainer = nil;
 end
 
+-- Inventory item check.  Scans inventory + satchel + sack + case + all
+-- wardrobes for an item matching the given name.  Used by NIN trainer to
+-- check tool stock (Shihei for Utsusemi: Ichi, etc.) so it can stop
+-- silently instead of pulsing "You do not have the proper tools."
+-- Returns true/false.  Fail-open: if the API can't be queried, returns
+-- true so the server stays the source of truth.
+local _CONTAINERS_WITH_ITEMS = { 0, 5, 6, 7, 8, 9, 10, 11, 12 };
+function Core.hasItem(name)
+    if (not name) then return false; end
+    local okR, res = pcall(function() return AshitaCore:GetResourceManager(); end);
+    if (not okR or not res) then return true; end
+    local okI, itemRes = pcall(function() return res:GetItemByName(name, 0); end);
+    if (not okI or not itemRes) then return false; end
+    local id = itemRes.Id;
+    if (not id) then return false; end
+    local okM, inv = pcall(function()
+        return AshitaCore:GetMemoryManager():GetInventory();
+    end);
+    if (not okM or not inv) then return true; end
+    for _, c in ipairs(_CONTAINERS_WITH_ITEMS) do
+        local okS, size = pcall(inv.GetContainerSize, inv, c);
+        if (okS and size and size > 0) then
+            for i = 1, size do
+                local okX, it = pcall(inv.GetContainerItem, inv, c, i);
+                if (okX and it and it.Id == id and (it.Count or 0) > 0) then
+                    return true;
+                end
+            end
+        end
+    end
+    return false;
+end
+
 -- Spell learned check.  Phoenix/Ashita: GetResourceManager():GetSpellByName
 -- returns a resource row with an Index; GetPlayer():HasSpell(index) returns
 -- whether the player has learned it.  Both are wrapped in pcall so a bad
@@ -695,18 +728,18 @@ local function handleTrainCmd(args)
         return false;
     end
     local arg = (args[2] or 'status'):lower();
+    -- Trainer toggles are DELIBERATELY silent -- no chat echo on on/off/toggle
+    -- so the macro can fire without spamming party chat.  Only an explicit
+    -- 'status' query prints anything, and even that stays private (chat
+    -- channel 0, LAC tag).
     if (arg == 'on') then
         Core.training = true; _nextTrainAt = 0;
-        Core.echo('trainer: ON%s',
-            Core.trainer and '' or '  (WARNING: no job trainer registered)');
     elseif (arg == 'off') then
         Core.training = false;
-        Core.echo('trainer: OFF');
     elseif (arg == 'toggle' or arg == 't') then
         Core.training = not Core.training;
         _nextTrainAt  = 0;
-        Core.echo('trainer: %s', Core.training and 'ON' or 'OFF');
-    else
+    elseif (arg == 'status' or arg == '?') then
         Core.echo('trainer: %s%s',
             Core.training and 'ON' or 'OFF',
             Core.trainer  and '' or '  (no job trainer registered)');
