@@ -53,9 +53,12 @@ local trainIdx    = 1;
 local function blmTrainer(ply, party)
     if (not Core.hasValidMobTarget()) then return; end
     if (Core.handleRestCycle(ply, party)) then return; end
-    local sp = trainSpells[trainIdx];
-    trainIdx = (trainIdx % #trainSpells) + 1;
-    Core.auto(string.format('/ma "%s" <t>', sp));   -- BLM nukes require a mob target
+    -- Skip any tier the player hasn't learned yet.
+    local sp, nextIdx = Core.nextLearnedSpell(trainSpells, trainIdx);
+    if (sp) then
+        trainIdx = nextIdx;
+        Core.auto(string.format('/ma "%s" <t>', sp));
+    end
 end
 
 profile.OnLoad = function()

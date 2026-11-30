@@ -7,19 +7,25 @@ local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_
 -- Dia is an enfeeble and cannot self-cast; it's dispatched only when a
 -- mob is targeted.  Toggle via `/lac fwd train on` (or `toggle`).
 -- Hidden from help.  Aurora-safe (Core.auto no-op).
-local selfSpells = { 'Cure', 'Protect' };   -- always safe on <me>
-local mobSpells  = { 'Dia' };                 -- only when a mob is engaged
+-- Spells rotated by the trainer.  Unlearned spells are silently skipped
+-- via Core.nextLearnedSpell (which also advances the index past them).
+local selfSpells = { 'Cure', 'Protect' };
+local mobSpells  = { 'Dia' };
 local selfIdx, mobIdx = 1, 1;
 local function whmTrainer(ply, party)
     if (Core.handleRestCycle(ply, party)) then return; end
     if (Core.hasValidMobTarget()) then
-        local sp = mobSpells[mobIdx];
-        mobIdx = (mobIdx % #mobSpells) + 1;
-        Core.auto(string.format('/ma "%s" <t>', sp));
+        local sp, nextIdx = Core.nextLearnedSpell(mobSpells, mobIdx);
+        if (sp) then
+            mobIdx = nextIdx;
+            Core.auto(string.format('/ma "%s" <t>', sp));
+        end
     else
-        local sp = selfSpells[selfIdx];
-        selfIdx = (selfIdx % #selfSpells) + 1;
-        Core.auto(string.format('/ma "%s" <me>', sp));
+        local sp, nextIdx = Core.nextLearnedSpell(selfSpells, selfIdx);
+        if (sp) then
+            selfIdx = nextIdx;
+            Core.auto(string.format('/ma "%s" <me>', sp));
+        end
     end
 end
 

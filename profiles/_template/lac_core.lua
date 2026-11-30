@@ -583,6 +583,43 @@ function Core.unregisterTrainer()
     Core.trainer = nil;
 end
 
+-- Spell learned check.  Phoenix/Ashita: GetResourceManager():GetSpellByName
+-- returns a resource row with an Index; GetPlayer():HasSpell(index) returns
+-- whether the player has learned it.  Both are wrapped in pcall so a bad
+-- name or an API change never crashes the trainer.
+function Core.hasSpell(name)
+    if (not name) then return false; end
+    local okR, res = pcall(function() return AshitaCore:GetResourceManager(); end);
+    if (not okR or not res) then return true; end   -- fail open: let caster try
+    local okS, spell = pcall(function() return res:GetSpellByName(name); end);
+    if (not okS or not spell) then return false; end
+    local id = spell.Index or spell.Id;
+    if (not id) then return false; end
+    local okP, player = pcall(function()
+        return AshitaCore:GetMemoryManager():GetPlayer();
+    end);
+    if (not okP or not player) then return true; end
+    local okH, has = pcall(function() return player:HasSpell(id); end);
+    return okH and has == true;
+end
+
+-- Walk a spell list from startIdx and return the first (spell, newIdx) the
+-- player actually knows.  newIdx points to the slot AFTER the picked spell
+-- so the trainer can store it and resume from there next tick.  Returns
+-- nil when no entry in the list is learned -- caller should idle out.
+function Core.nextLearnedSpell(list, startIdx)
+    if (type(list) ~= 'table' or #list == 0) then return nil; end
+    local i = startIdx or 1;
+    for n = 1, #list do
+        local sp = list[i];
+        if (sp and Core.hasSpell(sp)) then
+            return sp, (i % #list) + 1;
+        end
+        i = (i % #list) + 1;
+    end
+    return nil;   -- nothing in the list is learned
+end
+
 -- True when the player's current target is a mob that can take spells
 -- (not us, not a player, HP > 0).  Shared across mage trainers so they
 -- don't try to self-cast enfeebles / nukes (which fail -- they need <t>).

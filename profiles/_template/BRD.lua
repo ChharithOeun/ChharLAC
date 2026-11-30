@@ -248,9 +248,11 @@ local trainSongs = { "Army's Paeon II", "Valor Minuet" };
 local trainIdx   = 1;
 local function brdTrainer(ply, party)
     if (Core.handleRestCycle(ply, party)) then return; end   -- sitting/resting
-    local song = trainSongs[trainIdx];
-    trainIdx = (trainIdx % #trainSongs) + 1;
-    Core.auto(string.format('/ma "%s" <me>', song));
+    local song, nextIdx = Core.nextLearnedSpell(trainSongs, trainIdx);
+    if (song) then
+        trainIdx = nextIdx;
+        Core.auto(string.format('/ma "%s" <me>', song));
+    end
 end
 
 profile.OnLoad = function()
