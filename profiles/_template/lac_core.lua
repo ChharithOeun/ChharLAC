@@ -688,50 +688,71 @@ end
 local TRAIN_INTERVAL = 3.0;
 local _nextTrainAt   = 0;
 
+-- Diagnostics -- set via /lac fwd train debug on; everything the trainer
+-- does prints to chat so we can see throttle, rest-cycle, and cast events.
+Core.trainDebug = false;
+
 function Core.trainTick()
     if (not Core.training) then return; end
-    if (not Core.trainer)  then return; end
+    if (not Core.trainer)  then
+        if (Core.trainDebug) then Core.echo('trainTick: no trainer registered'); end
+        return;
+    end
     local now = os.clock();
-    if (now < _nextTrainAt) then return; end
+    if (now < _nextTrainAt) then
+        if (Core.trainDebug) then Core.echo('trainTick: throttled %.1fs left', _nextTrainAt - now); end
+        return;
+    end
     _nextTrainAt = now + TRAIN_INTERVAL;
-    -- Pass player + party context so trainers can do rest-aware work.
     local okP, ply   = pcall(function() return gData.GetPlayer(); end);
     local okQ, party = pcall(function() return gData.GetParty();  end);
-    pcall(Core.trainer, okP and ply or nil, okQ and party or nil);
+    local ok, err = pcall(Core.trainer, okP and ply or nil, okQ and party or nil);
+    if (not ok) then
+        -- Loud: swallowing errors silently is why bugs here sit for days.
+        Core.echo('trainer ERROR: %s', tostring(err));
+    elseif (Core.trainDebug) then
+        Core.echo('trainTick: tick OK');
+    end
 end
 
 -- Shared helper: if MP is low, sit; if MP is full and sitting, stand.
--- Returns true when the trainer should SKIP this tick (sitting or just
--- stood up, no cast attempt should go out).  This keeps trainer closures
--- short -- they call handleRestCycle then only cast on the "not resting"
--- fall-through.
--- Phoenix /heal cadence: /heal command toggles resting state; MP ticks
--- resume on the next game-tick.
+-- Returns true when the trainer should SKIP this tick.
+--
+-- CORRECT API (anchored to subjob_features.lua:421-422 + chharburst):
+--   ply.Status is a string on gData.GetPlayer() ("Idle"/"Resting"/"Engaged").
+--   ply does NOT expose .MP/.HP/.MPMax/.HPMax -- those are on the memory
+--   manager's IPlayer (GetMP/GetHPMax) or on the party getter's percent
+--   helpers.  Using percent is simpler and matches what the thresholds
+--   actually mean.
 function Core.handleRestCycle(ply, party)
-    if (not ply) then return true; end
-    local status  = tostring(ply.Status or '');
-    local mp      = tonumber(ply.MP) or 0;
-    local mpMax   = tonumber(ply.MPMax) or 0;
-    local hp      = tonumber(ply.HP) or 0;
-    local hpMax   = tonumber(ply.HPMax) or 0;
+    local status = ply and tostring(ply.Status or '') or '';
     local resting = (status == 'Resting');
-    -- If dead or about to die, bail out entirely.
-    if (hp == 0 or hpMax == 0) then return true; end
-    if (resting) then
-        -- Stand up once MP is full (or HP topped up if MP-less job).
-        if (mpMax == 0 or mp >= mpMax) then
-            Core.auto('/heal off');
-            return true;   -- next tick will see 'Idle' and resume casting
-        end
-        -- still resting, do not cast
-        return true;
+    local okQ, pt = pcall(function()
+        return AshitaCore:GetMemoryManager():GetParty();
+    end);
+    local hpp, mpp = 100, 100;
+    if (okQ and pt) then
+        local okH, h = pcall(function() return pt:GetMemberHPPercent(0); end);
+        if (okH and h) then hpp = h; end
+        local okM, m = pcall(function() return pt:GetMemberMPPercent(0); end);
+        if (okM and m) then mpp = m; end
     end
-    -- Not resting.  If MP below 20% and HP full, sit to recover.
-    if (mpMax > 0 and mp / mpMax < 0.20 and hp == hpMax) then
+    -- Dead (or mid-zone HP=0): bail.
+    if (hpp == 0) then return true; end
+    if (resting) then
+        -- Stand up once MP is full.  If the job has no MP (SMN with no sub,
+        -- say) just wait a few ticks and come back.
+        if (mpp >= 100) then
+            Core.auto('/heal off');
+            return true;  -- next tick will see 'Idle' and cast
+        end
+        return true;      -- still resting
+    end
+    -- Not resting.  Only sit when BOTH HP full and MP below 20%.
+    if (mpp < 20 and hpp >= 100) then
         Core.auto('/heal on');
         return true;
     end
-    -- Not resting, enough MP -- let the caller cast.
     return false;
 end
 
@@ -746,10 +767,8 @@ local function handleTrainCmd(args)
         return false;
     end
     local arg = (args[2] or 'status'):lower();
-    -- Trainer toggles are DELIBERATELY silent -- no chat echo on on/off/toggle
-    -- so the macro can fire without spamming party chat.  Only an explicit
-    -- 'status' query prints anything, and even that stays private (chat
-    -- channel 0, LAC tag).
+    -- on/off/toggle are DELIBERATELY silent.  status/debug/tick are loud
+    -- because you only use them when something is wrong.
     if (arg == 'on') then
         Core.training = true; _nextTrainAt = 0;
     elseif (arg == 'off') then
@@ -758,9 +777,28 @@ local function handleTrainCmd(args)
         Core.training = not Core.training;
         _nextTrainAt  = 0;
     elseif (arg == 'status' or arg == '?') then
-        Core.echo('trainer: %s%s',
-            Core.training and 'ON' or 'OFF',
-            Core.trainer  and '' or '  (no job trainer registered)');
+        Core.echo('trainer: training=%s  trainer=%s  server=%s  auto=%s  debug=%s',
+            tostring(Core.training),
+            Core.trainer and 'registered' or 'NIL (job did not register)',
+            Core.server,
+            tostring(Core.automationAllowed),
+            tostring(Core.trainDebug));
+    elseif (arg == 'debug') then
+        Core.trainDebug = not Core.trainDebug;
+        Core.echo('trainer debug: %s', Core.trainDebug and 'ON' or 'OFF');
+    elseif (arg == 'tick') then
+        -- Force-run the trainer once, bypass throttle, report what happens.
+        if (not Core.trainer) then
+            Core.echo('trainer tick: no trainer registered (OnLoad did not run?)');
+            return true;
+        end
+        _nextTrainAt = 0;
+        local wasTraining = Core.training;
+        Core.training = true;      -- temporarily enable so trainTick runs
+        Core.echo('trainer tick: forcing one call...');
+        Core.trainTick();
+        Core.training = wasTraining;
+        Core.echo('trainer tick: done');
     end
     return true;
 end
