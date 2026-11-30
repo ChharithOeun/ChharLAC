@@ -24,9 +24,12 @@ local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_
 -- ---------------------------------------------------------------------------
 -- Instrument table. Current level: BRD 8 -- using starter instruments.
 local Inst = {
-    Wind     = "Royal Spearman's Horn",                         -- March / Minuet / Madrigal
-    String   = "Maple Harp",                          -- Ballad / Paeon / Requiem (same til higher-tier)
-    Lyre     = "Royal Spearman's Horn",                       -- Lullaby / fallback
+    -- NOTE: use the in-game resource short name, not the wiki long name.
+    -- LAC silently no-ops when the string doesn't match the client's item
+    -- name, which left the previously-equipped item (Maple Harp) in place.
+    Wind     = "Ryl.Spr. Horn",   -- Royal Spearman's Horn; March / Minuet / Madrigal
+    String   = "Maple Harp",      -- Ballad / Paeon / Requiem
+    Lyre     = "Ryl.Spr. Horn",   -- Lullaby / fallback
     -- (future upgrades, uncomment as acquired)
     -- Wind    = "Faerie Piccolo",   -- lvl 50
     -- String  = "Mary's Horn",      -- lvl ~50
@@ -35,12 +38,13 @@ local Inst = {
 
 -- Runtime idle Range.
 --   Default rule: sub /PUP -> Animator (for pet-ability use),
---                 anything else -> Royal Spearman's Horn (song-safe).
+--                 anything else -> Ryl.Spr. Horn (song-safe).
 --   /lac fwd range <item>      -- manual override; wins until /lac fwd range auto
 --   /lac fwd range auto        -- clear override, return to the /PUP rule
 --   /lac fwd range             -- show current resolved value
 --   /lac fwd verbose on|off    -- echo swaps to chat (default: off)
-local RANGE_DEFAULT   = "Royal Spearman's Horn";
+-- Use the in-game short name; wiki calls it "Royal Spearman's Horn".
+local RANGE_DEFAULT   = "Ryl.Spr. Horn";
 local RANGE_SUB_PUP   = "Animator";
 local rangeOverride   = nil;    -- non-nil = user forced a value via /lac fwd range
 local verbose         = false;
@@ -144,8 +148,8 @@ sets.Midcast = {
     ['Utsusemi: Ni']       = { Head="Walahra Turban" },
 
     -- CastingMode overlays (/lac mode casting MB -> uses sets.Midcast.MB):
-    MB   = { Head="Walahra Turban", Neck="Stoicheion Medal", Ring1="Strendu Ring",
-             Ring2="Icesoul Ring" },
+    MB   = { Head="Walahra Turban", Neck="Stoicheion Medal",
+             Ring1="Snow Ring", Ring2="Icesoul Ring" },   -- INT + ice MACC
 
     -- Auto-applied by Core when hit while casting:
     SIRD = { Head="Walahra Turban", Body="Mekira-oi", Hands="Dusk Gloves +1",
@@ -182,19 +186,53 @@ sets.JA = {
 };
 
 -- ---------------------------------------------------------------------------
--- Per-song-type instrument swap (overlays Range mid-cast)
+-- Per-song-type classification (Mirdain-style)
 -- ---------------------------------------------------------------------------
-local function instrumentForSong(name)
+-- Phoenix bard songs read CHR + Singing skill + instrument skill for
+-- potency, and apply song status with a fixed duration that's
+-- multiplied by SV / Troubadour / Soul Voice merits / song-dur gear.
+-- We classify each song by family so midcast can pick the right overlay:
+--   wind   : Wind-instrument songs (March/Minuet/Madrigal/Mambo/Prelude/Scherzo)
+--   string : String-instrument songs (Ballad/Paeon/Requiem/Threnody/Elegy/Dirge)
+--   singing: Pianissimo'd or other (defaults to Lyre instrument)
+local function songType(name)
     if (name:contains('March') or name:contains('Minuet') or name:contains('Madrigal')
         or name:contains('Mambo') or name:contains('Prelude') or name:contains('Scherzo')) then
-        return Inst.Wind;
+        return 'wind';
     elseif (name:contains('Ballad') or name:contains('Paeon') or name:contains('Requiem')
             or name:contains('Threnody') or name:contains('Elegy') or name:contains('Dirge')) then
-        return Inst.String;
-    else
-        return Inst.Lyre;
+        return 'string';
     end
+    return 'lyre';
 end
+
+local function instrumentForSong(name)
+    local t = songType(name);
+    if (t == 'wind')   then return Inst.Wind;   end
+    if (t == 'string') then return Inst.String; end
+    return Inst.Lyre;
+end
+
+-- Extra per-song-type gear overlay on top of sets.Midcast.Singing.
+-- Phoenix routes Threnody through the MACC path (it enfeebles), so MACC
+-- gear pays; Ballad/Paeon potency reads CHR + Singing skill only;
+-- Minuet/Madrigal potency scales with CHR + wind instrument skill.
+sets.Midcast['SongWind']   = { Neck="Aoidos' Matinee", Legs="Aoidos' Rhingrave" };  -- +Wind skill if owned
+sets.Midcast['SongString'] = { Neck="Aoidos' Matinee", Hands="Aoidos' Manchettes" };
+sets.Midcast['SongLyre']   = {};   -- no routine overlay; Pianissimo etc.
+
+-- Threnody / Elegy / Requiem need MACC to land their debuff portion.
+-- These are strings mechanically but the MACC overlay is more valuable
+-- than the duration bump.  Overlay wins by being applied later.
+local function isDebuffSong(name)
+    return name:contains('Threnody') or name:contains('Elegy')
+        or name:contains('Requiem')  or name:contains('Lullaby');
+end
+sets.Midcast['SongDebuff'] = {
+    Neck="Uggalepih Pendant",     -- MACC+ (full-potency ignores MP% gate on MACC mod)
+    Head="Walahra Turban",
+    Ring1="Snow Ring",             -- INT (helps enfeeble roll)
+};
 
 -- ---------------------------------------------------------------------------
 -- Load / Unload
@@ -245,16 +283,38 @@ end
 
 profile.HandlePrecast = function()
     local sp = gData.GetAction();
-    gFunc.EquipSet(Core.resolvePrecast(sets, sp));
+    -- Mirdain pattern: if already FC-capped (Haste up on an FC-trait job),
+    -- the precast gear swap is wasted equip time.  Core.fcCap() is a
+    -- conservative "probably capped" check -- see lac_core helpers.
+    if (not Core.fcCap()) then
+        gFunc.EquipSet(Core.resolvePrecast(sets, sp));
+    end
     Core.beginCast(sets);
 end
 
 profile.HandleMidcast = function()
     local sp = gData.GetAction();
     gFunc.EquipSet(Core.resolveMidcast(sets, sp));
-    -- Instrument swap for songs (Range slot, not Main).
+    -- Song-specific layering on top of sets.Midcast.Singing:
     if (sp.Skill == 'Singing') then
+        -- 1. Per-song-family skill/potency gear.
+        local t = songType(sp.Name);
+        if     (t == 'wind')   then gFunc.EquipSet(sets.Midcast['SongWind']);
+        elseif (t == 'string') then gFunc.EquipSet(sets.Midcast['SongString']);
+        else                        gFunc.EquipSet(sets.Midcast['SongLyre']);
+        end
+        -- 2. Debuff songs want MACC over duration.  Overlays last -> wins.
+        if (isDebuffSong(sp.Name)) then
+            gFunc.EquipSet(sets.Midcast['SongDebuff']);
+        end
+        -- 3. Instrument swap.
         gFunc.EquipSet({ Range = instrumentForSong(sp.Name) });
+        -- 4. Movement overlay (Rutter Sabatons) -- songs are mobile-safe
+        -- but you often cast during travel; keep movement feet.
+        local okP, ply = pcall(function() return gData.GetPlayer(); end);
+        if (okP and ply and ply.IsMoving and sets.Movement) then
+            gFunc.EquipSet(sets.Movement);
+        end
     end
 end
 

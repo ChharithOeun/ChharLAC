@@ -5,7 +5,8 @@
 local profile = {};
 local sets = {};
 profile.Sets = sets;
-local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Sub  = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 
 sets.Idle = {
     Head="Empress Hairpin", Neck="Peacock Amulet", Ear1="Merman's Earring", Ear2="Merman's Earring",
@@ -21,19 +22,72 @@ sets.TP = {
     Main="Destroyers",
 };
 
+-- ---------------------------------------------------------------------------
+-- Weaponskill sets -- per-WS stat routing.  H2H specifics from Phoenix
+-- weaponskills.lua: getMeleeDmg adds h2hSkill*0.11 + 3 to BOTH hands, and
+-- Footwork routes damage through KICK_DMG mod (Dragon Kick).
+-- ---------------------------------------------------------------------------
 sets.WS = {};
+
+-- Default: balanced STR WS.
 sets.WS.Default = {
     Head="Optical Hat", Neck="Peacock Amulet", Ear1="Brutal Earring", Ear2="Merman's Earring",
     Body="Scorpion Harness", Hands="Melee Gloves", Ring1="Rajas Ring", Ring2="Woodsman Ring",
     Back="Cerberus Mantle", Waist="Warwolf Belt", Legs="Byakko's Haidate", Feet="Rutter Sabatons",
 };
-sets.WS["Raging Fists"]     = sets.WS.Default;
-sets.WS["Asuran Fists"]     = sets.WS.Default;
-sets.WS["Victory Smite"]    = sets.WS.Default;
-sets.WS["Ascetic's Fury"]   = sets.WS.Default;
-sets.WS["Combo"]            = sets.WS.Default;
-sets.WS["Howling Fist"]     = sets.WS.Default;
-sets.WS["Dragon Kick"]      = sets.WS.Default;
+
+-- Raging Fists -- 5-hit STR/VIT.  H2H multi-hit gold standard: DA/TA
+-- compound 5x, STP feeds the next WS.  Phoenix multi-attack rolls per
+-- hit, so Brutal + Dusk + Haste gear pay heavily.
+sets.WS["Raging Fists"]     = Core.layer(sets.WS.Default, {
+    Ear1="Brutal Earring",
+    Body="Scorpion Harness", Hands="Melee Gloves",
+    Ring1="Rajas Ring", Ring2="Toreador's Ring",
+    Back="Amemet Mantle +1",
+    Waist="Swift Belt",
+    Feet="Homam Gambieras",
+});
+sets.WS["Combo"]            = sets.WS["Raging Fists"];    -- 2-hit, same pattern
+
+-- Asuran Fists -- 8-hit STR (strongest H2H multi).  Same multi-attack
+-- pattern cranked; ACC matters more than for 3-5 hit since all 8 must land.
+sets.WS["Asuran Fists"]     = Core.layer(sets.WS.Default, {
+    Head="Optical Hat",       -- ACC
+    Neck="Peacock Charm",     -- ACC
+    Ear1="Brutal Earring",
+    Body="Scorpion Harness", Hands="Melee Gloves",
+    Ring1="Rajas Ring", Ring2="Toreador's Ring",
+    Back="Amemet Mantle +1",
+    Waist="Swift Belt",
+    Legs="Enkidu's Subligar",
+    Feet="Homam Gambieras",
+});
+
+-- Victory Smite / Ascetic's Fury -- STR-heavy 3-hit, ATT dominant.
+sets.WS["Victory Smite"]    = Core.layer(sets.WS.Default, {
+    Ear1="Brutal Earring",
+    Ring1="Rajas Ring", Ring2="Flame Ring",
+    Waist="Warwolf Belt",
+});
+sets.WS["Ascetic's Fury"]   = sets.WS["Victory Smite"];
+
+-- Howling Fist -- VIT-weighted single-hit.  Pump VIT + ATT.
+sets.WS["Howling Fist"]     = Core.layer(sets.WS.Default, {
+    Head="Adaman Celata",     -- VIT
+    Ring1="Flame Ring", Ring2="Rajas Ring",
+    Waist="Warwolf Belt",
+    Legs="Byakko's Haidate",
+});
+
+-- Dragon Kick -- hybrid.  With Footwork active (not at MNK 20 yet; at 60),
+-- damage routes through KICK_DMG mod + MND component.  Without Footwork,
+-- plain STR.  Default here is STR + minor MND slot; the hybrid piece is
+-- handled by trying both.
+sets.WS["Dragon Kick"]      = Core.layer(sets.WS.Default, {
+    Ear1="Brutal Earring",
+    Ring1="Rajas Ring", Ring2="Tamas Ring",
+    Feet="Melee Gaiters",     -- Kick+ gear if MNK-kick boots obtained
+});
 
 sets.JA = {};
 sets.JA["Boost"]          = { Hands="Temple Gloves" };

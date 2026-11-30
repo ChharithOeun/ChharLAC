@@ -1,6 +1,7 @@
 -- Chharizard THF - LAC profile (DA/crit, SA+TA, era)
 local profile = {}; local sets = {}; profile.Sets = sets;
-local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Sub  = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 
 sets.Idle = {
     Head="Empress Hairpin", Neck="Peacock Amulet", Ear1="Merman's Earring", Ear2="Ethereal Earring",
@@ -16,18 +17,74 @@ sets.TP = {
 };
 sets.TH = { Hands="Assassin's Armlets +1", Waist="Chaac Belt", Feet="Raider's Poulaines" };
 
+-- ---------------------------------------------------------------------------
+-- Weaponskill sets -- per-WS stat routing.  THF-specific nuance from
+-- Phoenix weaponskills.lua: SA (sneakApplicable) adds DEX*AUGMENTS_SA to
+-- first hit; TA (trickApplicable) adds AGI*AUGMENTS_TA.  This means on
+-- SA/TA chains, DEX or AGI gear on WS pays double.  Resolver below assumes
+-- the typical SA+TA chain; non-SA WSes still favor DEX for the multi-hit
+-- THF kit.
+-- ---------------------------------------------------------------------------
 sets.WS = {};
+
+-- Default: balanced STR WS for non-signature.
 sets.WS.Default = {
     Head="Optical Hat", Neck="Peacock Amulet", Ear1="Brutal Earring", Ear2="Assault Earring",
     Body="Scorpion Harness", Hands="Homam Manopolas", Ring1="Rajas Ring", Ring2="Woodsman Ring",
     Back="Cerberus Mantle", Waist="Warwolf Belt", Legs="Byakko's Haidate", Feet="Homam Gambieras",
 };
-sets.WS["Dancing Edge"]    = sets.WS.Default;
-sets.WS["Evisceration"]    = sets.WS.Default;
-sets.WS["Rudra's Storm"]   = sets.WS.Default;
-sets.WS["Shark Bite"]      = sets.WS.Default;
-sets.WS["Mercy Stroke"]    = sets.WS.Default;
-sets.WS["Mandalic Stab"]   = sets.WS.Default;
+
+-- Dancing Edge -- 4-hit DEX 60% + STR 40%.  Phoenix multi-attack rolls
+-- per hit, so DEX + ACC + DA/TA/STP pays.  Peacock Charm floor.
+sets.WS["Dancing Edge"]    = Core.layer(sets.WS.Default, {
+    Head="Optical Hat",
+    Neck="Peacock Charm",      -- ACC/DEX
+    Ear1="Brutal Earring",
+    Body="Scorpion Harness", Hands="Homam Manopolas",
+    Ring1="Rajas Ring", Ring2="Toreador's Ring",
+    Back="Amemet Mantle +1",
+    Waist="Swift Belt",
+    Legs="Enkidu's Subligar",
+    Feet="Homam Gambieras",
+});
+
+-- Evisceration -- 5-hit DEX-weighted, crit-biased.  Phoenix critVaries
+-- -> calculateSwingCriticalRate; crit gear + DEX compound.
+sets.WS["Evisceration"]    = Core.layer(sets.WS.Default, {
+    Head="Optical Hat",
+    Neck="Peacock Charm",
+    Ear1="Brutal Earring",
+    Body="Assassin's Vest",    -- crit+ if upgraded
+    Hands="Homam Manopolas",
+    Ring1="Rajas Ring", Ring2="Toreador's Ring",
+    Back="Cerberus Mantle",
+    Waist="Swift Belt",
+    Legs="Enkidu's Subligar",
+    Feet="Homam Gambieras",
+});
+
+-- Shark Bite / Mercy Stroke -- STR-dominant single hit.  Pump STR + ATT
+-- + first-hit damage.  Pair with SA (DEX*2 to leadoff).
+sets.WS["Shark Bite"]      = Core.layer(sets.WS.Default, {
+    Ear1="Brutal Earring",
+    Ring1="Rajas Ring", Ring2="Flame Ring",
+    Waist="Warwolf Belt",
+});
+sets.WS["Mercy Stroke"]    = sets.WS["Shark Bite"];
+
+-- Mandalic Stab / Rudra's Storm -- WoTG era dagger WSes, DEX-heavy.
+-- Rudra uses a flat fTP with DEX as dSTAT at high TP; prioritize DEX.
+sets.WS["Mandalic Stab"]   = Core.layer(sets.WS.Default, {
+    Head="Optical Hat",
+    Neck="Peacock Charm",
+    Ear1="Brutal Earring",
+    Hands="Homam Manopolas",
+    Ring1="Rajas Ring", Ring2="Toreador's Ring",
+    Back="Cerberus Mantle",
+    Waist="Swift Belt",
+    Legs="Enkidu's Subligar",
+});
+sets.WS["Rudra's Storm"]   = sets.WS["Mandalic Stab"];
 
 sets.JA = {};
 sets.JA["Sneak Attack"]   = { Head="Assassin's Bonnet +1", Body="Assassin's Vest", Legs="Assassin's Culottes +1", Ring1="Rajas Ring" };

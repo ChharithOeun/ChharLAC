@@ -295,4 +295,394 @@ function Core.handleCommand(args)
     return false;
 end
 
+-- ===========================================================================
+-- Mirdain/Selendrils-parity helpers (added 2026-11-30).
+-- Phoenix-source-anchored: see scripts/globals/magic.lua and weaponskills.lua
+-- for the server-side math these helpers front for.
+-- ===========================================================================
+
+-- ---------------------------------------------------------------------------
+-- Buff detection
+-- ---------------------------------------------------------------------------
+-- Checks whether the player currently has a named status effect.
+-- Phoenix exposes status effects via gData.GetBuffActive(id), but string
+-- lookup via name also works through the resource manager.  We accept
+-- either -- callers typically pass a name string.
+function Core.hasBuff(nameOrId)
+    if (type(nameOrId) == 'number') then
+        local ok, active = pcall(function() return gData.GetBuffActive(nameOrId); end);
+        return ok and active == true;
+    end
+    -- String path: iterate current buffs and compare names.
+    local okB, buffs = pcall(function() return gData.GetBuffs(); end);
+    if (not okB or type(buffs) ~= 'table') then return false; end
+    for _, b in ipairs(buffs) do
+        if (type(b) == 'table' and b.Name and b.Name:lower() == nameOrId:lower()) then
+            return true;
+        end
+        if (type(b) == 'string' and b:lower() == nameOrId:lower()) then
+            return true;
+        end
+    end
+    return false;
+end
+
+-- Fast Cast cap detection.  Phoenix caps FC at 80% from gear+traits; above
+-- that gear overlay buys nothing.  Haste status (magic haste) + Haste
+-- Samba give additional spell-cast reduction via Phoenix combat.cast_time.
+-- This is a conservative "probably capped" check for the Precast overlay-
+-- skip optimization: if the player has magic haste AND a known FC-trait
+-- job (BRD, RDM, NIN sub), we skip the precast gear swap.
+function Core.fcCap()
+    -- Trait jobs that bring base FC past 15% with gear + buff.
+    local ok, ply = pcall(function() return gData.GetPlayer(); end);
+    if (not ok or not ply) then return false; end
+    local main = tostring(ply.MainJob or ''):upper();
+    local sub  = tostring(ply.SubJob  or ''):upper();
+    local fcJob = (main == 'BRD' or main == 'RDM' or main == 'NIN')
+               or (sub  == 'RDM' or sub  == 'NIN');
+    if (not fcJob) then return false; end
+    return Core.hasBuff('Haste') or Core.hasBuff('Haste Samba');
+end
+
+-- ---------------------------------------------------------------------------
+-- Day / weather element
+-- ---------------------------------------------------------------------------
+-- Phoenix magic.lua uses xi.spells.damage.calculateDayAndWeather which
+-- multiplies damage by ~1.10 on day-matched and ~1.10 on weather-matched
+-- (stackable for ~1.21 with a matching pact).  Gear that reads these --
+-- Weather Belt, elemental obis, Zodiac Ring -- is "free damage" on an
+-- element-matched cast.  We expose both so job files can overlay:
+--   if Core.dayElement() == 'Fire' then layer sets.Midcast.FireDay end
+Core._ELEMENT_BY_DAY = {
+    [0]='Fire',    [1]='Earth',   [2]='Water',   [3]='Wind',
+    [4]='Ice',     [5]='Lightning',[6]='Light',  [7]='Dark',
+};
+function Core.dayElement()
+    local ok, env = pcall(function() return gData.GetEnvironment(); end);
+    if (not ok or not env) then return nil; end
+    return Core._ELEMENT_BY_DAY[env.DayElement or env.Day] or nil;
+end
+function Core.weatherElement()
+    local ok, env = pcall(function() return gData.GetEnvironment(); end);
+    if (not ok or not env) then return nil; end
+    local w = env.WeatherElement or env.Weather;
+    if (type(w) ~= 'number') then return nil; end
+    -- WeatherElement 0=None; subtract 1 to align with day indices on Phoenix.
+    if (w == 0) then return nil; end
+    return Core._ELEMENT_BY_DAY[(w - 1) % 8];
+end
+
+-- ---------------------------------------------------------------------------
+-- WS stat routing
+-- ---------------------------------------------------------------------------
+-- Dominant-stat table for each weaponskill, from Phoenix wsc values
+-- (scripts/globals/weaponskills/*.lua wsParams).  Mirdain-equivalent:
+-- jobs don't hand-roll this; they query Core.wsDStat and overlay.
+--   'STR'  -- STR-heavy; pump STR + ATT
+--   'DEX'  -- DEX-weighted multi-hit; pump DEX + ACC + multi-attack
+--   'VIT'  -- VIT-weighted; pump VIT
+--   'AGI'  -- AGI (hybrid blade: shun, ranged)
+--   'INT'  -- INT (hybrid magic-WS, Dragon Kick when Footwork, etc.)
+--   'MND'  -- MND (Shining Blade, Seraph Blade)
+--   'CHR'  -- CHR (Shadowstitch, BRD WSes)
+-- Hybrid WS that read a magic dStat are routed to the magic stat; Phoenix
+-- doPhysicalWeaponskill then adds calculateHybridMagicDamage.
+Core._WS_DSTAT = {
+    -- Great Axe
+    ["Shield Break"]       = 'STR',
+    ["Armor Break"]        = 'STR',
+    ["Weapon Break"]       = 'STR',
+    ["Full Break"]         = 'STR',
+    ["Raging Rush"]        = 'STR',
+    ["Steel Cyclone"]      = 'STR',
+    ["Metatron Torment"]   = 'STR',
+    ["King's Justice"]     = 'STR',
+    -- Axe
+    ["Rampage"]            = 'STR',   -- STR 50 + VIT 30 wsc, STR dominant
+    ["Mistral Axe"]        = 'STR',
+    ["Decimation"]         = 'STR',
+    -- Great Sword
+    ["Spinning Slash"]     = 'STR',
+    ["Ground Strike"]      = 'STR',
+    -- Katana (NIN)
+    ["Blade: Jin"]         = 'STR',   -- multi-hit, but still STR-dominant
+    ["Blade: Ten"]         = 'STR',
+    ["Blade: Ku"]          = 'STR',
+    ["Blade: Metsu"]       = 'STR',
+    ["Blade: Shun"]        = 'DEX',   -- DEX-weighted 5-hit
+    ["Blade: Hi"]          = 'AGI',   -- hybrid magic + AGI-weighted
+    ["Blade: Chi"]         = 'INT',   -- hybrid magic, INT scales magic portion
+    ["Blade: Teki"]        = 'STR',
+    ["Blade: To"]          = 'DEX',
+    -- H2H (MNK)
+    ["Combo"]              = 'STR',
+    ["Raging Fists"]       = 'STR',   -- STR 50 + VIT 50, multi-hit
+    ["Howling Fist"]       = 'VIT',   -- VIT-dominant
+    ["Asuran Fists"]       = 'STR',   -- 8-hit, multi-attack gear shines
+    ["Dragon Kick"]        = 'STR',   -- hybrid (MND component with Footwork)
+    ["Victory Smite"]      = 'STR',
+    ["Ascetic's Fury"]     = 'STR',
+    -- Dagger (THF/RDM)
+    ["Wasp Sting"]         = 'STR',
+    ["Viper Bite"]         = 'DEX',
+    ["Gust Slash"]         = 'DEX',
+    ["Cyclone"]            = 'AGI',   -- hybrid, wind element
+    ["Energy Steal"]       = 'INT',   -- hybrid magic
+    ["Energy Drain"]       = 'INT',
+    ["Dancing Edge"]       = 'DEX',   -- DEX 60 + STR 40, multi-hit
+    ["Shark Bite"]         = 'STR',
+    ["Evisceration"]       = 'DEX',
+    ["Mercy Stroke"]       = 'STR',
+    -- Sword (PLD/RDM/BLU)
+    ["Fast Blade"]         = 'STR',
+    ["Burning Blade"]      = 'STR',
+    ["Red Lotus Blade"]    = 'STR',
+    ["Flat Blade"]         = 'STR',
+    ["Shining Blade"]      = 'MND',   -- light-damage hybrid
+    ["Seraph Blade"]       = 'MND',   -- light-damage hybrid
+    ["Circle Blade"]       = 'STR',
+    ["Spirits Within"]     = 'STR',   -- fixed % of HP, so no stat routing
+    ["Vorpal Blade"]       = 'STR',
+    ["Swift Blade"]        = 'DEX',
+    ["Savage Blade"]       = 'STR',
+    -- Club (WHM/BLM/SMN)
+    ["Shining Strike"]     = 'STR',
+    ["Seraph Strike"]      = 'MND',   -- light-damage hybrid
+    ["Brainshaker"]        = 'STR',
+    ["Judgment"]           = 'STR',
+    ["Hexa Strike"]        = 'MND',
+    ["Black Halo"]         = 'MND',
+    ["Realmrazer"]         = 'STR',
+    -- Staff (WHM/BLM/GEO/RUN)
+    ["Heavy Swing"]        = 'STR',
+    ["Rock Crusher"]       = 'STR',
+    ["Earth Crusher"]      = 'STR',
+    ["Starburst"]          = 'MND',
+    ["Sunburst"]           = 'MND',
+    ["Shell Crusher"]      = 'INT',
+    ["Full Swing"]         = 'INT',
+    ["Spirit Taker"]       = 'MND',
+    ["Retribution"]        = 'STR',
+    -- Polearm (DRG/SAM)
+    ["Double Thrust"]      = 'STR',
+    ["Raiden Thrust"]      = 'INT',   -- lightning-damage hybrid
+    ["Leg Sweep"]          = 'STR',
+    ["Penta Thrust"]       = 'STR',   -- 5-hit, multi-attack
+    ["Vorpal Thrust"]      = 'STR',
+    ["Skewer"]             = 'STR',
+    ["Wheeling Thrust"]    = 'STR',
+    ["Impulse Drive"]      = 'STR',
+    -- Ranged (RNG/COR)
+    ["Slug Shot"]          = 'AGI',
+    ["Piercing Arrow"]     = 'STR',
+    ["Sidewinder"]         = 'STR',   -- ranged WS, STR + AGI
+    ["Blast Shot"]         = 'STR',
+    ["Hot Shot"]           = 'STR',
+    ["Split Shot"]         = 'STR',
+    ["Last Stand"]         = 'STR',
+    ["Numbing Shot"]       = 'AGI',
+    ["Detonator"]          = 'AGI',
+    -- Marksmanship WSes with first-hit bonus
+    ["Coronach"]           = 'AGI',
+};
+function Core.wsDStat(wsName)
+    return Core._WS_DSTAT[wsName] or 'STR';   -- STR default: most era WSes
+end
+
+-- Convenience: is this WS a hybrid magic WS?  Phoenix flags these via
+-- wsParams.hybridWS or wsParams.skill routing to doMagicWeaponskill.
+-- On these, INT/MND/MATT and element-day gear boost the magic portion.
+Core._WS_HYBRID = {
+    ["Blade: Hi"]=true, ["Blade: Chi"]=true, ["Blade: Shun"]=false,   -- Shun is physical multi-hit, not hybrid
+    ["Shining Blade"]=true, ["Seraph Blade"]=true, ["Seraph Strike"]=true,
+    ["Starburst"]=true, ["Sunburst"]=true, ["Full Swing"]=true, ["Shell Crusher"]=true,
+    ["Raiden Thrust"]=true, ["Cyclone"]=true, ["Energy Steal"]=true, ["Energy Drain"]=true,
+    ["Hexa Strike"]=true, ["Black Halo"]=true,
+};
+function Core.wsIsHybrid(wsName) return Core._WS_HYBRID[wsName] == true; end
+
+-- Convenience: is this a multi-hit WS where DA/TA/QA/StoreTP gear matters
+-- more than fTP?  Phoenix's calculateRawWSDmg checks multi-attack on every
+-- hit AFTER the first, so 5+ hit WSes benefit most.
+Core._WS_MULTIHIT = {
+    ["Rampage"]=true, ["Raging Fists"]=true, ["Asuran Fists"]=true, ["Combo"]=true,
+    ["Blade: Jin"]=true, ["Blade: Shun"]=true, ["Blade: Metsu"]=true,
+    ["Dancing Edge"]=true, ["Evisceration"]=true, ["Mercy Stroke"]=true,
+    ["Penta Thrust"]=true, ["Vorpal Thrust"]=true, ["Vorpal Blade"]=true, ["Swift Blade"]=true,
+    ["Decimation"]=true, ["Mistral Axe"]=true,
+};
+function Core.wsIsMultiHit(wsName) return Core._WS_MULTIHIT[wsName] == true; end
+
+-- ---------------------------------------------------------------------------
+-- Resolver cache (perf)
+-- ---------------------------------------------------------------------------
+-- resolveIdle/TP were being rebuilt from scratch on every d3d_present frame
+-- (via HandleDefault/HandleEngaged).  Cache keyed on the full state tuple;
+-- invalidated whenever a mode cycles or the player starts/stops moving.
+-- The cache stores the merged Lua table, so hit is O(1) after the first
+-- call per state transition.
+Core._cache = { idle = nil, idleKey = nil, tp = nil, tpKey = nil };
+
+local function stateKey(extra)
+    return table.concat({
+        Core.state.OffenseMode, Core.state.DefenseMode, Core.state.IdleMode,
+        Core.state.HybridMode,  Core.state.CastingMode, Core.state.PetMode,
+        tostring(extra or ''),
+    }, '|');
+end
+
+function Core.resolveIdleCached(sets)
+    local ok, ply = pcall(function() return gData.GetPlayer(); end);
+    local moving = (ok and ply and ply.IsMoving) and 'mov' or '';
+    local key = stateKey('idle:' .. moving);
+    if (Core._cache.idleKey == key and Core._cache.idle) then
+        return Core._cache.idle;
+    end
+    local set = Core.resolveIdle(sets);
+    Core._cache.idle = set; Core._cache.idleKey = key;
+    return set;
+end
+
+function Core.resolveTPCached(sets)
+    local key = stateKey('tp');
+    if (Core._cache.tpKey == key and Core._cache.tp) then
+        return Core._cache.tp;
+    end
+    local set = Core.resolveTP(sets);
+    Core._cache.tp = set; Core._cache.tpKey = key;
+    return set;
+end
+
+-- Called automatically by cycleMode; also exposed so job files can poke it
+-- on manual state changes (e.g., sub-job toggle, sidecar load).
+function Core.invalidateCache()
+    Core._cache.idle = nil; Core._cache.idleKey = nil;
+    Core._cache.tp   = nil; Core._cache.tpKey   = nil;
+end
+
+-- Hook: invalidate cache whenever cycleMode flips a value.
+local _origCycle = Core.cycleMode;
+Core.cycleMode = function(...)
+    _origCycle(...);
+    Core.invalidateCache();
+end
+
+-- ===========================================================================
+-- Hidden skillup trainer (shared by BRD/WHM/BLM/RDM/BLU, 2026-11-19).
+-- Toggle: /lac fwd train on | off | status  (deliberately not in help text)
+-- Aurora-safe: each trainer uses Core.auto(), which no-ops on Aurora.
+-- ===========================================================================
+Core.training = false;
+Core.trainer  = nil;
+
+function Core.registerTrainer(fn)
+    Core.trainer = fn;
+end
+function Core.unregisterTrainer()
+    Core.trainer = nil;
+end
+
+-- True when the player's current target is a mob that can take spells
+-- (not us, not a player, HP > 0).  Shared across mage trainers so they
+-- don't try to self-cast enfeebles / nukes (which fail -- they need <t>).
+function Core.hasValidMobTarget()
+    local okT, tgt = pcall(function() return gData.GetTarget(); end);
+    if (not okT or not tgt) then return false; end
+    if (tgt.HPPercent == nil or tgt.HPPercent <= 0) then return false; end
+    if (tgt.IsPlayer == true) then return false; end
+    return true;
+end
+
+-- Throttle: run the trainer at most once every TRAIN_INTERVAL seconds.
+-- Called from HandleDefault every frame -- a per-frame cast queue would
+-- spam.  Interval tuned for ~2.5s casting cadence + ~0.5s recast slack.
+local TRAIN_INTERVAL = 3.0;
+local _nextTrainAt   = 0;
+
+function Core.trainTick()
+    if (not Core.training) then return; end
+    if (not Core.trainer)  then return; end
+    local now = os.clock();
+    if (now < _nextTrainAt) then return; end
+    _nextTrainAt = now + TRAIN_INTERVAL;
+    -- Pass player + party context so trainers can do rest-aware work.
+    local okP, ply   = pcall(function() return gData.GetPlayer(); end);
+    local okQ, party = pcall(function() return gData.GetParty();  end);
+    pcall(Core.trainer, okP and ply or nil, okQ and party or nil);
+end
+
+-- Shared helper: if MP is low, sit; if MP is full and sitting, stand.
+-- Returns true when the trainer should SKIP this tick (sitting or just
+-- stood up, no cast attempt should go out).  This keeps trainer closures
+-- short -- they call handleRestCycle then only cast on the "not resting"
+-- fall-through.
+-- Phoenix /heal cadence: /heal command toggles resting state; MP ticks
+-- resume on the next game-tick.
+function Core.handleRestCycle(ply, party)
+    if (not ply) then return true; end
+    local status  = tostring(ply.Status or '');
+    local mp      = tonumber(ply.MP) or 0;
+    local mpMax   = tonumber(ply.MPMax) or 0;
+    local hp      = tonumber(ply.HP) or 0;
+    local hpMax   = tonumber(ply.HPMax) or 0;
+    local resting = (status == 'Resting');
+    -- If dead or about to die, bail out entirely.
+    if (hp == 0 or hpMax == 0) then return true; end
+    if (resting) then
+        -- Stand up once MP is full (or HP topped up if MP-less job).
+        if (mpMax == 0 or mp >= mpMax) then
+            Core.auto('/heal off');
+            return true;   -- next tick will see 'Idle' and resume casting
+        end
+        -- still resting, do not cast
+        return true;
+    end
+    -- Not resting.  If MP below 20% and HP full, sit to recover.
+    if (mpMax > 0 and mp / mpMax < 0.20 and hp == hpMax) then
+        Core.auto('/heal on');
+        return true;
+    end
+    -- Not resting, enough MP -- let the caller cast.
+    return false;
+end
+
+-- Command handler extension (not advertised in help).  Returns true if the
+-- command was consumed.
+-- Ashita LAC strips the "/lac fwd" prefix before HandleCommand -- args[1]
+-- is the actual word after "fwd".  So "/lac fwd train on" arrives as
+-- args = {'train', 'on'}.  (Earlier revision wrongly checked args[1]=='fwd'
+-- and no toggle ever fired.)
+local function handleTrainCmd(args)
+    if (#args < 1 or (args[1] or ''):lower() ~= 'train') then
+        return false;
+    end
+    local arg = (args[2] or 'status'):lower();
+    if (arg == 'on') then
+        Core.training = true; _nextTrainAt = 0;
+        Core.echo('trainer: ON%s',
+            Core.trainer and '' or '  (WARNING: no job trainer registered)');
+    elseif (arg == 'off') then
+        Core.training = false;
+        Core.echo('trainer: OFF');
+    elseif (arg == 'toggle' or arg == 't') then
+        Core.training = not Core.training;
+        _nextTrainAt  = 0;
+        Core.echo('trainer: %s', Core.training and 'ON' or 'OFF');
+    else
+        Core.echo('trainer: %s%s',
+            Core.training and 'ON' or 'OFF',
+            Core.trainer  and '' or '  (no job trainer registered)');
+    end
+    return true;
+end
+
+-- Splice into Core.handleCommand: run the training handler first so the
+-- hidden command intercepts before Sub.
+local _origHandle = Core.handleCommand;
+Core.handleCommand = function(args)
+    if (handleTrainCmd(args)) then return true; end
+    return _origHandle(args);
+end
+
 return Core;

@@ -45,13 +45,17 @@ sets.JA["Convert"]         = {};
 
 -- Hidden trainer: cycles single-target nukes (Elemental) + Drain (Dark). All
 -- self-cast to burn MP for skillup. `/lac fwd train on`. Hidden from help.
+-- BLM trainer: nukes cycle on a targeted mob; when no mob is targeted,
+-- idle out (no self-cast fallback -- all BLM spells need <t>).  Drain
+-- joins the rotation at MP > 20%.  Aurora-safe via Core.auto.
 local trainSpells = { 'Stone', 'Water', 'Aero', 'Fire', 'Blizzard', 'Thunder', 'Drain' };
 local trainIdx    = 1;
 local function blmTrainer(ply, party)
+    if (not Core.hasValidMobTarget()) then return; end
     if (Core.handleRestCycle(ply, party)) then return; end
     local sp = trainSpells[trainIdx];
     trainIdx = (trainIdx % #trainSpells) + 1;
-    Core.auto(string.format('/ma "%s" <me>', sp));   -- self-nuke tiny dmg; skillup
+    Core.auto(string.format('/ma "%s" <t>', sp));   -- BLM nukes require a mob target
 end
 
 profile.OnLoad = function()
