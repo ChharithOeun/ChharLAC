@@ -5,13 +5,24 @@ local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_
 
 -- Hidden trainer: Enhancing (Protect) + Enfeebling (Dia) + Elemental (Stone)
 -- self-cast rotation. `/lac fwd train on`. Hidden from help.
-local trainSpells = { 'Protect', 'Dia', 'Stone' };
-local trainIdx    = 1;
+-- RDM trainer: Protect self-casts (Enhancing); Dia and Stone need a mob
+-- target (Enfeebling + Elemental).  Split so the trainer is useful solo
+-- too -- Protect always rolls even without a mob, and the mob cycle is
+-- added when something is engaged.
+local selfSpells = { 'Protect' };
+local mobSpells  = { 'Dia', 'Stone' };
+local selfIdx, mobIdx = 1, 1;
 local function rdmTrainer(ply, party)
     if (Core.handleRestCycle(ply, party)) then return; end
-    local sp = trainSpells[trainIdx];
-    trainIdx = (trainIdx % #trainSpells) + 1;
-    Core.auto(string.format('/ma "%s" <me>', sp));
+    if (Core.hasValidMobTarget()) then
+        local sp = mobSpells[mobIdx];
+        mobIdx = (mobIdx % #mobSpells) + 1;
+        Core.auto(string.format('/ma "%s" <t>', sp));
+    else
+        local sp = selfSpells[selfIdx];
+        selfIdx = (selfIdx % #selfSpells) + 1;
+        Core.auto(string.format('/ma "%s" <me>', sp));
+    end
 end
 
 sets.Idle = {

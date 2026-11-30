@@ -339,26 +339,37 @@ sets.WS["Combo"]         = sets.WS.Default;
 -- Job abilities -- Activate/Deploy/Overdrive/Ventriloquy/Role Reversal/etc.
 -- ---------------------------------------------------------------------------
 sets.JA = {};
-sets.JA["Activate"]         = { Body = "Foragers Mantle" };  -- +Automaton skill (era piece)
+-- Forager's Mantle is a BACK slot item (Rng.Acc+5 Att+3).  Prior code put
+-- it in Body and dropped the apostrophe -- LAC silently skipped it either
+-- way, so these overlays did nothing.  Fixed below and in the pet sets.
+sets.JA["Activate"]         = { Back = "Forager's Mantle" };
 sets.JA["Deploy"]           = {};
 sets.JA["Deactivate"]       = {};
 sets.JA["Repair"]           = { Hands = "Puppetry Dastanas" };  -- +Repair effect
 sets.JA["Maintenance"]      = sets.JA["Repair"];
-sets.JA["Overdrive"]        = { Body = "Foragers Mantle" };
+sets.JA["Overdrive"]        = { Back = "Forager's Mantle" };
 sets.JA["Ventriloquy"]      = {};
 sets.JA["Role Reversal"]    = {};
 sets.JA["Tactical Switch"]  = {};
 sets.JA["Cooldown"]         = {};
 
 -- All Maneuvers get the same gear (Pet: Skill+/Pet: Regain+ pieces on Horizon)
-sets.JA["Fire Maneuver"]    = { Head = "Puppetry Tobe", Body = "Foragers Mantle" };
-sets.JA["Ice Maneuver"]     = sets.JA["Fire Maneuver"];
-sets.JA["Wind Maneuver"]    = sets.JA["Fire Maneuver"];
-sets.JA["Earth Maneuver"]   = sets.JA["Fire Maneuver"];
-sets.JA["Thunder Maneuver"] = sets.JA["Fire Maneuver"];
-sets.JA["Water Maneuver"]   = sets.JA["Fire Maneuver"];
-sets.JA["Light Maneuver"]   = sets.JA["Fire Maneuver"];
-sets.JA["Dark Maneuver"]    = sets.JA["Fire Maneuver"];
+-- Maneuver JA gear.  Each maneuver boosts a pet-side attribute; the Pet:
+-- Skill gear on the MASTER's JA swap boosts the magnitude.  Phoenix routes
+-- each element to a different pet mod (Fire -> Pet: ATT, Ice -> Pet: INT,
+-- Wind -> Pet: EVA/AGI, Earth -> Pet: DEF/VIT, Thunder -> Pet: ACC/DEX,
+-- Water -> Pet: Cure Pot/MND, Light -> Pet: MP/healing, Dark -> Pet: MATT).
+-- Puppetry Tobe boosts ALL maneuvers evenly (Automaton: All Mag. Skills +5)
+-- so it's the common base.  Add element-specific pieces when owned.
+local maneuverBase = { Head = "Puppetry Tobe", Back = "Forager's Mantle" };
+sets.JA["Fire Maneuver"]    = maneuverBase;   -- Pet: ATT -- consider Pantin Taj (STR)
+sets.JA["Ice Maneuver"]     = maneuverBase;   -- Pet: INT
+sets.JA["Wind Maneuver"]    = maneuverBase;   -- Pet: EVA/AGI
+sets.JA["Earth Maneuver"]   = maneuverBase;   -- Pet: DEF/VIT
+sets.JA["Thunder Maneuver"] = maneuverBase;   -- Pet: ACC/DEX
+sets.JA["Water Maneuver"]   = maneuverBase;   -- Pet: Cure Pot/MND
+sets.JA["Light Maneuver"]   = maneuverBase;   -- Pet: healing bias
+sets.JA["Dark Maneuver"]    = maneuverBase;   -- Pet: MATT -- pair with Sharpshot nuke
 
 -- ---------------------------------------------------------------------------
 -- Subjob magic (usually /WHM /NIN /DNC)
@@ -379,29 +390,39 @@ sets.Midcast.Healing  = { Ring1 = "Ether Ring" };
 -- Player's Pet: * bonuses (Pet: Attack, Pet: Acc, Pet: Magic Attack) apply.
 -- ---------------------------------------------------------------------------
 sets.PetTP = {                       -- pet melee attack, worn constantly while pet engaged
-    Head    = "Puppetry Tobe",       -- Pet: Attack
-    Body    = "Foragers Mantle",     -- Pet: Attack+
-    Hands   = "Summoner's Bracers",         -- Pet: Attack+
-    Legs    = "Pantin Churidars",     -- Pet: Attack+
-    Feet    = "Puppetry Babouches",  -- Pet: Acc+
+    Head    = "Puppetry Tobe",       -- Pet: ATT/stats
+    Hands   = "Summoner's Bracers",  -- Pet: ATT
+    Legs    = "Pantin Churidars",    -- Pet: ATT (era PUP legs)
+    Feet    = "Puppetry Babouches",  -- Pet: ACC
+    Back    = "Forager's Mantle",    -- was wrongly in Body; Back slot
 };
 
 sets.PetWS = {                       -- pet using a mob-skill / WS
     Head    = "Puppetry Tobe",
-    Body    = "Foragers Mantle",
     Hands   = "Summoner's Bracers",
     Legs    = "Pantin Churidars",
     Feet    = "Puppetry Babouches",
-    Back    = "Visucius's Mantle",   -- if you get one; else Amemet
+    Back    = "Forager's Mantle",    -- Pet: ATT/ACC if Amemet not owned
     Waist   = "Incarnation Sash",    -- +Pet: WSD if available
 };
 
 sets.PetSpell = {                    -- pet casting magic (Stormwaker head)
     Head    = "Puppetry Tobe",       -- Pet: MAB
-    Body    = "Foragers Mantle",
     Hands   = "Puppetry Dastanas",
     Legs    = "Puppetry Churidars",
     Feet    = "Puppetry Babouches",
+    Back    = "Forager's Mantle",
+};
+
+-- Overdrive overlay -- applied on top of PetTP/PetWS when the Overdrive
+-- buff is up.  Phoenix PUP Overdrive gives +50 Automaton skill for 60s;
+-- gear that further boosts ATT/MAB during that window converts the extra
+-- skill to pdif.  Applied via the Overdrive buff check in HandleDefault/
+-- HandleEngaged below.
+sets.PetOverdrive = {
+    Hands   = "Puppetry Dastanas",   -- stacks Automaton: skills+ (era piece)
+    Legs    = "Pantin Churidars",
+    Back    = "Forager's Mantle",
 };
 
 -- Worn briefly while USING a pet-heal item so any Item Use time reduction
@@ -467,15 +488,22 @@ profile.HandleDefault = function()
     -- If the pet just did something, wear its action gear briefly then return
     local pa = gData.GetPetAction();
     if (pa) then
-        if (pa.Type == 'Spell') then     gFunc.EquipSet(sets.PetSpell); return; end
+        if (pa.Type == 'Spell') then
+            gFunc.EquipSet(sets.PetSpell);
+            if (cfg.overdrive) then gFunc.EquipSet(sets.PetOverdrive); end
+            return;
+        end
         if (pa.Type == 'MobSkill' or pa.Type == 'Ability') then
-            gFunc.EquipSet(sets.PetWS); return;
+            gFunc.EquipSet(sets.PetWS);
+            if (cfg.overdrive) then gFunc.EquipSet(sets.PetOverdrive); end
+            return;
         end
     end
     -- Otherwise: pet-attack gear if pet exists, else idle
     local pet = gData.GetPet();
     if (pet and pet.Status == 'Engaged') then
         gFunc.EquipSet(sets.PetTP);
+        if (cfg.overdrive) then gFunc.EquipSet(sets.PetOverdrive); end
     else
         gFunc.EquipSet(sets.Idle);
     end
@@ -489,7 +517,10 @@ profile.HandleEngaged = function()
     -- keeps its damage boost while we melee.
     gFunc.EquipSet(sets.TP);
     local pet = gData.GetPet();
-    if (pet) then gFunc.EquipSet(sets.PetTP); end
+    if (pet) then
+        gFunc.EquipSet(sets.PetTP);
+        if (cfg.overdrive) then gFunc.EquipSet(sets.PetOverdrive); end
+    end
     if (profile._autoTick) then profile._autoTick(); end
     Sub.tick(true);
 end

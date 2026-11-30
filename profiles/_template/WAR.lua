@@ -6,7 +6,8 @@
 local profile = {};
 local sets = {};
 profile.Sets = sets;
-local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Sub  = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 
 sets.Idle = {
     Head="Walahra Turban", Neck="Peacock Amulet", Ear1="Merman's Earring", Ear2="Ethereal Earring",
@@ -28,19 +29,66 @@ sets.PDT = {
     Waist="Warwolf Belt", Legs="Byakko's Haidate", Feet="Homam Gambieras",
 };
 
+-- ---------------------------------------------------------------------------
+-- Weaponskill sets -- per-WS stat routing anchored to Phoenix wsc values
+-- (scripts/globals/weaponskills.lua).  Default is a balanced STR WS; named
+-- overlays diverge on dSTAT and multi-hit emphasis.  LAC silently skips
+-- missing items so aspirational slots are safe at low level.
+-- ---------------------------------------------------------------------------
 sets.WS = {};
+
+-- Default: balanced STR WS -- generic.  Attack-leaning.
 sets.WS.Default = {
     Head="Optical Hat", Neck="Chivalrous Chain", Ear1="Brutal Earring", Ear2="Merman's Earring",
     Body="Haubergeon", Hands="Alkyoneus's Bracelets",
     Ring1="Rajas Ring", Ring2="Woodsman Ring", Back="Cerberus Mantle",
     Waist="Warwolf Belt", Legs="Byakko's Haidate", Feet="Rutter Sabatons",
 };
-sets.WS["Steel Cyclone"]    = sets.WS.Default;   -- Great Axe, STR/VIT
-sets.WS["Raging Rush"]      = sets.WS.Default;   -- Great Axe relic, STR
-sets.WS["Rampage"]          = sets.WS.Default;
-sets.WS["King's Justice"]   = sets.WS.Default;
-sets.WS["Metatron Torment"] = sets.WS.Default;
-sets.WS["Spinning Slash"]   = sets.WS.Default;   -- Great Sword
+
+-- STR-dominant single-hit WS -- pump STR + ATT + first-hit damage.
+-- Phoenix calculateRawWSDmg stores ALL_WSDMG_FIRST_HIT separately -- a
+-- gear slot that gives first-hit bonus (e.g., Pole Grip, head cannon)
+-- only pays here.  No multi-attack value: single hit.
+sets.WS["Raging Rush"]      = Core.layer(sets.WS.Default, {
+    -- Era STR+ATT single-hit kit.  Flame Ring + Warwolf Belt + Rajas.
+    Neck="Chivalrous Chain",    -- STR+1 ATT+3 (real)
+    Ear1="Brutal Earring",      -- DA still useful on crit-roll
+    Ring1="Flame Ring", Ring2="Rajas Ring",
+    Waist="Warwolf Belt",
+});
+sets.WS["Metatron Torment"] = sets.WS["Raging Rush"];
+sets.WS["Spinning Slash"]   = sets.WS["Raging Rush"];   -- GS, pure STR
+sets.WS["Ground Strike"]    = sets.WS["Raging Rush"];
+
+-- STR/VIT hybrid WS -- VIT contributes to WSC.  Phoenix routes these the
+-- same way, so VIT gear in addition to STR.
+sets.WS["Steel Cyclone"]    = Core.layer(sets.WS.Default, {
+    Head="Adaman Celata",       -- VIT+ when available
+    Body="Haubergeon",
+    Hands="Alkyoneus's Bracelets",
+    Ring1="Flame Ring", Ring2="Rajas Ring",
+    Waist="Warwolf Belt", Legs="Byakko's Haidate",
+});
+sets.WS["King's Justice"]   = sets.WS["Steel Cyclone"];
+
+-- Multi-hit Axe -- Rampage 5-hit.  Phoenix getMultiAttacks re-rolls DA/TA
+-- on every hit, so DA/TA gear + STP compounds.  First-hit bonus still helps
+-- the leadoff; the rest ride on attack + hit-rate.
+sets.WS["Rampage"]          = Core.layer(sets.WS.Default, {
+    Ear1="Brutal Earring",      -- DA
+    Body="Haubergeon",
+    Hands="Dusk Gloves",        -- STP
+    Ring1="Rajas Ring", Ring2="Toreador's Ring",
+    Back="Amemet Mantle +1",    -- ATT + STR
+    Waist="Swift Belt",
+    Legs="Byakko's Haidate", Feet="Homam Gambieras",
+});
+sets.WS["Mistral Axe"]      = Core.layer(sets.WS.Default, {
+    Ear1="Brutal Earring",
+    Ring1="Rajas Ring", Ring2="Flame Ring",
+    Waist="Warwolf Belt",
+});
+sets.WS["Decimation"]       = sets.WS["Rampage"];   -- multi-hit Axe
 
 sets.JA = {};
 sets.JA["Berserk"]     = { Body="Warrior's Lorica", Feet="Warrior's Calligae" };

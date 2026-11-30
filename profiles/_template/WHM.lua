@@ -3,16 +3,24 @@ local profile = {}; local sets = {}; profile.Sets = sets;
 local Sub  = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
 local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 
--- Hidden trainer: cycles Cure (Healing) + Protect (Enhancing) + Dia
--- (Enfeebling) self-cast for skillup. Toggle via `/lac fwd train on`.
--- Hidden from help. Aurora-safe (Core.auto no-op).
-local trainSpells = { 'Cure', 'Protect', 'Dia' };
-local trainIdx    = 1;
+-- Hidden trainer: cycles Cure (Healing), Protect (Enhancing).
+-- Dia is an enfeeble and cannot self-cast; it's dispatched only when a
+-- mob is targeted.  Toggle via `/lac fwd train on` (or `toggle`).
+-- Hidden from help.  Aurora-safe (Core.auto no-op).
+local selfSpells = { 'Cure', 'Protect' };   -- always safe on <me>
+local mobSpells  = { 'Dia' };                 -- only when a mob is engaged
+local selfIdx, mobIdx = 1, 1;
 local function whmTrainer(ply, party)
     if (Core.handleRestCycle(ply, party)) then return; end
-    local sp = trainSpells[trainIdx];
-    trainIdx = (trainIdx % #trainSpells) + 1;
-    Core.auto(string.format('/ma "%s" <me>', sp));
+    if (Core.hasValidMobTarget()) then
+        local sp = mobSpells[mobIdx];
+        mobIdx = (mobIdx % #mobSpells) + 1;
+        Core.auto(string.format('/ma "%s" <t>', sp));
+    else
+        local sp = selfSpells[selfIdx];
+        selfIdx = (selfIdx % #selfSpells) + 1;
+        Core.auto(string.format('/ma "%s" <me>', sp));
+    end
 end
 
 sets.Idle = {
