@@ -1,6 +1,54 @@
 -- Chharizard SCH - LAC profile (scholar, stratagems, WoTG)
 local profile = {}; local sets = {}; profile.Sets = sets;
-local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Sub  = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
+
+-- Hidden trainer: Grimoire-aware rotation.  Phoenix SCH buffs:
+--   Light Arts  -> Healing / Enhancing / Divine get recast/potency boost
+--   Dark Arts   -> Elemental / Enfeebling / Dark get recast/potency boost
+-- The trainer rotates the matching-school spells so the Arts buff isn't
+-- wasted.  When neither is up (lvl <5 or just zoned), fall back to a
+-- school-agnostic Cure/Stone split.  Toggle via /lac fwd train toggle.
+local LIGHT_SELF = { 'Cure', 'Protect' };                -- Healing + Enhancing on <me>
+local LIGHT_MOB  = { 'Banish', 'Dia' };                   -- Divine + Enfeebling on <t>
+local DARK_SELF  = { 'Stoneskin', 'Aquaveil', 'Blink' }; -- Enhancing fallback at low lvl
+local DARK_MOB   = { 'Stone', 'Water', 'Aero', 'Dia' };   -- Elemental + Enfeebling on <t>
+local NEUTRAL_SELF = { 'Cure', 'Protect' };
+local NEUTRAL_MOB  = { 'Stone', 'Dia' };
+
+local lsI, lmI, dsI, dmI, nsI, nmI = 1, 1, 1, 1, 1, 1
+local function schTrainer(ply, party)
+    if (Core.handleRestCycle(ply, party)) then return; end
+    local hasLight = Core.hasBuff('Light Arts') or Core.hasBuff('Addendum: White');
+    local hasDark  = Core.hasBuff('Dark Arts')  or Core.hasBuff('Addendum: Black');
+    local self, mob, selfI, mobI, writeback;
+    if (hasLight) then
+        self, mob = LIGHT_SELF, LIGHT_MOB;
+        selfI, mobI = lsI, lmI;
+        writeback = function(ns, nm) lsI, lmI = ns or lsI, nm or lmI; end;
+    elseif (hasDark) then
+        self, mob = DARK_SELF, DARK_MOB;
+        selfI, mobI = dsI, dmI;
+        writeback = function(ns, nm) dsI, dmI = ns or dsI, nm or dmI; end;
+    else
+        self, mob = NEUTRAL_SELF, NEUTRAL_MOB;
+        selfI, mobI = nsI, nmI;
+        writeback = function(ns, nm) nsI, nmI = ns or nsI, nm or nmI; end;
+    end
+    if (Core.hasValidMobTarget()) then
+        local sp, ni = Core.nextLearnedSpell(mob, mobI);
+        if (sp) then
+            writeback(nil, ni);
+            Core.auto(string.format('/ma "%s" <t>', sp));
+        end
+    else
+        local sp, ni = Core.nextLearnedSpell(self, selfI);
+        if (sp) then
+            writeback(ni, nil);
+            Core.auto(string.format('/ma "%s" <me>', sp));
+        end
+    end
+end
 
 sets.Idle = {
     Head="Nashira Turban", Neck="Uggalepih Pendant", Ear1="Loquac. Earring", Ear2="Moldavite Earring",
@@ -46,21 +94,26 @@ sets.JA["Ebullience"]  = { Head="Scholar's Mortarboard" };
 
 profile.OnLoad = function()
     gSettings.AllowAddSet = true;
+    Core.registerTrainer(schTrainer);
     if (not Sub.jobLive('SCH')) then
         print("[Chharizard SCH] WARNING: SCH not yet unlocked on server '"..Sub.server..
               "' (WoTG content). Profile loaded but you can't play the job here.");
     end
     Sub.echo("[Chharizard SCH] loaded.");
 end
-profile.OnUnload = function() Sub.echo("[Chharizard SCH] unloaded."); end
+profile.OnUnload = function()
+    Core.unregisterTrainer(); Core.training = false;
+    Sub.echo("[Chharizard SCH] unloaded.");
+end
 
 profile.HandleDefault = function()
     gFunc.EquipSet(sets.Idle);
     if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
     if (gData.GetPlayer().Status == 'Resting') then gFunc.EquipSet(sets.Resting); end
     Sub.tick(true);
+    Core.trainTick();
 end
-profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); end
+profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); Core.trainTick(); end
 profile.HandleWeaponskill = function() gFunc.EquipSet(sets.WS.Default); end
 profile.HandleAbility = function()
     local ja = gData.GetAction().Name; if (sets.JA[ja]) then gFunc.EquipSet(sets.JA[ja]); end
@@ -79,6 +132,7 @@ profile.HandleMidcast = function()
 end
 profile.HandleCommand = function(args)
     if (#args<1) then return; end
+    if (Core.handleCommand(args)) then return; end   -- modes + hidden train
     if (Sub.handleCommand(args)) then return; end
     if (args[1]:lower()=='debug') then Sub.debug(); end
 end
