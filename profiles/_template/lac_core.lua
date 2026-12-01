@@ -1001,6 +1001,12 @@ local SLOT_RANGE     = 2;
 local SLOT_AMMO      = 3;
 
 -- Internal: inspect a given equipped slot.  Returns {Id, Count, Name} or nil.
+-- Ashita quirk (verified against checkmate/core/player.lua:121): the
+-- Index field of equipmententry_t is a PACKED 16-bit value with the
+-- container id in the high byte and the slot in the low byte.  Prior
+-- code treated eq.Slot as the container, which returned nothing even
+-- when gear was actually equipped (see the user's NIN screenshot where
+-- equipviewer showed bow+arrow but Core reported empty).
 local function _slotItem(slotIdx)
     local okI, inv = pcall(function()
         return AshitaCore:GetMemoryManager():GetInventory();
@@ -1008,8 +1014,10 @@ local function _slotItem(slotIdx)
     if (not okI or not inv) then return nil; end
     local okE, eq = pcall(function() return inv:GetEquippedItem(slotIdx); end);
     if (not okE or not eq or (eq.Index or 0) == 0) then return nil; end
+    local container = bit.rshift(eq.Index, 8);
+    local slot      = bit.band(eq.Index, 0xFF);
     local okC, item = pcall(function()
-        return inv:GetContainerItem(eq.Slot or 0, eq.Index);
+        return inv:GetContainerItem(container, slot);
     end);
     if (not okC or not item or (item.Id or 0) == 0) then return nil; end
     local name = nil;
