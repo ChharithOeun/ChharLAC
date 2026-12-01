@@ -63,17 +63,35 @@ sets.TP = sets.Idle;
 sets.Precast = {
     FastCast = { Ear1="Loquac. Earring", Body="Scholar's Gown", Legs="Nashira Seraweels" },
 };
+-- Midcast: Core templates + SCH AF overlays.  Scholar's Mortarboard (AF
+-- head) is a keep in every midcast -- MP recovered while healing +3 for
+-- rest cycles, and skill boost while casting.
 sets.Midcast = {
-    Cure       = { Head="Scholar's Mortarboard", Neck="Phalaina Locket", Body="Scholar's Gown",
-                   Hands="Scholar's Bracers", Legs="Scholar's Pants", Feet="Scholar's Loafers" },
-    Enhancing  = { Head="Scholar's Mortarboard", Neck="Colossus's Torque", Body="Scholar's Gown" },
-    Enfeebling = { Head="Scholar's Mortarboard", Neck="Uggalepih Pendant", Body="Scholar's Gown" },
-    Elemental  = { Head="Scholar's Mortarboard", Neck="Uggalepih Pendant", Body="Scholar's Gown",
-                   Hands="Scholar's Bracers", Ring1="Snow Ring", Legs="Scholar's Pants" },
-    Dark       = { Head="Scholar's Mortarboard", Body="Scholar's Gown" },
-    Divine     = { Neck="Uggalepih Pendant" },
-    Helix      = { Head="Scholar's Mortarboard", Body="Scholar's Gown", Hands="Scholar's Bracers" },
-    Utsusemi   = { Head="Walahra Turban" },
+    Cure = Core.layer(Core.STAT_MND, {
+        Head="Scholar's Mortarboard", Body="Scholar's Gown",
+        Hands="Scholar's Bracers", Legs="Scholar's Pants",
+        Feet="Scholar's Loafers",
+    }),
+    ['Enhancing Magic'] = { Head="Scholar's Mortarboard",
+                            Neck="Colossus's Torque", Body="Scholar's Gown" },
+    ['Enfeebling Magic'] = Core.layer(Core.STAT_INT, {
+        Head="Scholar's Mortarboard", Neck="Uggalepih Pendant",
+        Body="Scholar's Gown",
+    }),
+    ['Elemental Magic'] = Core.layer(Core.STAT_INT, {
+        Head="Scholar's Mortarboard", Body="Scholar's Gown",
+    }),
+    ['Dark Magic'] = Core.layer(Core.STAT_INT, {
+        Head="Scholar's Mortarboard", Body="Scholar's Gown",
+    }),
+    ['Divine Magic'] = Core.layer(Core.STAT_MND, {
+        Neck="Uggalepih Pendant",  -- MACC
+    }),
+    Helix = Core.layer(Core.STAT_INT, {
+        Head="Scholar's Mortarboard", Body="Scholar's Gown",
+        Hands="Scholar's Bracers",
+    }),
+    Utsusemi = { Head="Walahra Turban" },
 };
 
 sets.WS = { Default = { Head="Scholar's Mortarboard", Body="Scholar's Gown" } };
@@ -121,14 +139,15 @@ end
 profile.HandlePrecast = function() gFunc.EquipSet(sets.Precast.FastCast); end
 profile.HandleMidcast = function()
     local sp = gData.GetAction();
-    if (sp.Name:contains('Cure') or sp.Name:contains('Cura')) then gFunc.EquipSet(sets.Midcast.Cure);
-    elseif (sp.Name:contains('Helix')) then gFunc.EquipSet(sets.Midcast.Helix);
-    elseif (sp.Skill == 'Enhancing Magic') then gFunc.EquipSet(sets.Midcast.Enhancing);
-    elseif (sp.Skill == 'Enfeebling Magic') then gFunc.EquipSet(sets.Midcast.Enfeebling);
-    elseif (sp.Skill == 'Elemental Magic') then gFunc.EquipSet(sets.Midcast.Elemental);
-    elseif (sp.Skill == 'Dark Magic') then gFunc.EquipSet(sets.Midcast.Dark);
-    elseif (sp.Skill == 'Divine Magic') then gFunc.EquipSet(sets.Midcast.Divine);
-    elseif (sp.Name:contains('Utsusemi')) then gFunc.EquipSet(sets.Midcast.Utsusemi); end
+    if (sp.Name:contains('Cure') or sp.Name:contains('Cura')) then
+        gFunc.EquipSet(sets.Midcast.Cure);
+    elseif (sp.Name:contains('Helix')) then
+        gFunc.EquipSet(sets.Midcast.Helix);
+    elseif (sp.Skill and sets.Midcast[sp.Skill]) then
+        gFunc.EquipSet(sets.Midcast[sp.Skill]);
+    elseif (sp.Name:contains('Utsusemi')) then
+        gFunc.EquipSet(sets.Midcast.Utsusemi);
+    end
 end
 profile.HandleCommand = function(args)
     if (#args<1) then return; end

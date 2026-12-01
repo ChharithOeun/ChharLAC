@@ -43,13 +43,27 @@ sets.WS["Savage Blade"]   = sets.WS.Default;
 sets.WS["Requiescat"]     = sets.WS.Default;
 
 sets.Precast = { FastCast = { Head="Scout's Beret", Ear1="Loquac. Earring", Body="Scout's Jerkin", Hands="Scout's Bracers" } };
+-- BLU midcast: physical spells read STR/DEX from master gear (not INT),
+-- magical spells read INT (Core.STAT_INT), healing read MND.  BLU-skill
+-- pieces from Scout's AF layer on top for the skill bonus itself.
 sets.Midcast = {
-    BlueMagic     = { Head="Scout's Beret", Neck="Uggalepih Pendant", Body="Scout's Jerkin", Hands="Scout's Bracers", Legs="Scout's Braccae", Feet="Scout's Socks" },
-    BlueMagicPhys = { Neck="Chivalrous Chain", Body="Homam Corazza", Hands="Dusk Gloves", Ring1="Rajas Ring", Ring2="Woodsman Ring", Back="Cerberus Mantle", Waist="Warwolf Belt", Legs="Byakko's Haidate" },
-    BlueMagicMag  = { Neck="Uggalepih Pendant", Body="Igqira Weskit", Hands="Summoner's Bracers", Feet="Summoner's Pigaches" },
-    BlueMagicHeal = { Neck="Colossus's Torque", Body="Scout's Jerkin", Hands="Scout's Bracers" },
-    Cure          = { Body="Dalmatica" },
-    Utsusemi      = { Head="Walahra Turban" },
+    BlueMagic     = { Head="Scout's Beret", Neck="Uggalepih Pendant",
+                      Body="Scout's Jerkin", Hands="Scout's Bracers",
+                      Legs="Scout's Braccae", Feet="Scout's Socks" },
+    BlueMagicPhys = { Neck="Chivalrous Chain", Body="Homam Corazza",
+                      Hands="Dusk Gloves", Ring1="Rajas Ring",
+                      Ring2="Woodsman Ring", Back="Cerberus Mantle",
+                      Waist="Warwolf Belt", Legs="Byakko's Haidate" },
+    BlueMagicMag  = Core.layer(Core.STAT_INT, {
+        Body="Scout's Jerkin",                -- BLU skill (lands the spell)
+        Hands="Scout's Bracers",
+        Feet="Scout's Socks",
+    }),
+    BlueMagicHeal = Core.layer(Core.STAT_MND, {
+        Body="Scout's Jerkin", Hands="Scout's Bracers",
+    }),
+    Cure = Core.STAT_MND,
+    Utsusemi = { Head="Walahra Turban" },
 };
 
 sets.JA = {};

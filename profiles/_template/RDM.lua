@@ -45,13 +45,24 @@ sets.TP = {
 };
 
 sets.Precast = { FastCast = { Head="Duelist's Chapeau", Ear1="Loquac. Earring", Body="Duelist's Tabard", Hands="Duelist's Gloves", Legs="Duelist's Tights" } };
+-- Midcast: layer Core stat templates with RDM AF overlays.
+-- Duelist's set adds enhancing/enfeebling skill, which stacks on top.
 sets.Midcast = {
-    Cure       = { Body="Dalmatica", Legs="Duelist's Tights", Feet="Herald's Gaiters" },
-    Enhancing  = { Head="Duelist's Chapeau", Neck="Colossus's Torque", Body="Duelist's Tabard", Hands="Duelist's Gloves" },
-    Enfeebling = { Head="Duelist's Chapeau", Neck="Uggalepih Pendant", Body="Duelist's Tabard", Hands="Duelist's Gloves", Ring1="Snow Ring", Feet="Duelist's Boots" },
-    Elemental  = { Neck="Uggalepih Pendant", Body="Igqira Weskit", Legs="Igqira Lappas" },
-    Dark       = { Head="Duelist's Chapeau", Body="Duelist's Tabard" },
-    Utsusemi   = { Head="Walahra Turban" },
+    Cure = Core.layer(Core.STAT_MND, { Legs="Duelist's Tights" }),
+    ['Enhancing Magic'] = { Head="Duelist's Chapeau", Neck="Colossus's Torque",
+                            Body="Duelist's Tabard", Hands="Duelist's Gloves" },
+    ['Enfeebling Magic'] = Core.layer(Core.STAT_INT, {
+        Head="Duelist's Chapeau",     -- Enf skill
+        Neck="Uggalepih Pendant",     -- MACC
+        Body="Duelist's Tabard",      -- MP
+        Hands="Duelist's Gloves",     -- Enf skill
+        Feet="Duelist's Boots",       -- Enf skill
+    }),
+    ['Elemental Magic'] = Core.STAT_INT,
+    ['Dark Magic'] = Core.layer(Core.STAT_INT, {
+        Head="Duelist's Chapeau", Neck="Uggalepih Pendant",
+    }),
+    Utsusemi = { Head="Walahra Turban" },
 };
 
 sets.WS = {};
@@ -100,12 +111,13 @@ end
 profile.HandlePrecast = function() gFunc.EquipSet(sets.Precast.FastCast); end
 profile.HandleMidcast = function()
     local sp = gData.GetAction();
-    if (sp.Name:contains('Cure')) then gFunc.EquipSet(sets.Midcast.Cure);
-    elseif (sp.Skill == 'Enhancing Magic') then gFunc.EquipSet(sets.Midcast.Enhancing);
-    elseif (sp.Skill == 'Enfeebling Magic') then gFunc.EquipSet(sets.Midcast.Enfeebling);
-    elseif (sp.Skill == 'Elemental Magic') then gFunc.EquipSet(sets.Midcast.Elemental);
-    elseif (sp.Skill == 'Dark Magic') then gFunc.EquipSet(sets.Midcast.Dark);
-    elseif (sp.Name:contains('Utsusemi')) then gFunc.EquipSet(sets.Midcast.Utsusemi); end
+    if (sp.Name:contains('Cure')) then
+        gFunc.EquipSet(sets.Midcast.Cure);
+    elseif (sp.Skill and sets.Midcast[sp.Skill]) then
+        gFunc.EquipSet(sets.Midcast[sp.Skill]);
+    elseif (sp.Name:contains('Utsusemi')) then
+        gFunc.EquipSet(sets.Midcast.Utsusemi);
+    end
 end
 profile.HandleCommand = function(args)
     if (#args<1) then return; end
