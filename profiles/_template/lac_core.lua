@@ -1226,17 +1226,15 @@ function Core.rangeTick()
                 if (ok) then Core._nextRangeAt = now + 1.0; return; end
             end
         end
-        -- Nothing left.  Don't flip rangeShoot off on the first try; the
-        -- user may still be equipping gear or just toggled on while gear-
-        -- swapping.  Give it 15s of grace so a HandleDefault clobber
-        -- doesn't kill the toggle.
+        -- Nothing left.  15-second grace period so a HandleDefault
+        -- clobber doesn't kill the toggle on the first frame.  Silent
+        -- disable after the grace -- user runs 'status' to see why.
         Core._outOfAmmoSince = Core._outOfAmmoSince or now;
         if (now - Core._outOfAmmoSince > 15) then
-            Core.echo('rng: out of ammo for 15s, disabling.  /lac fwd rng toggle to retry.');
             Core.rangeShoot = false;
             Core._outOfAmmoSince = nil;
         end
-        Core._nextRangeAt = now + 2.0;   -- re-check soon
+        Core._nextRangeAt = now + 2.0;
         return;
     end
     Core._outOfAmmoSince = nil;    -- reset grace timer whenever we see ammo
@@ -1256,66 +1254,42 @@ end
 local function handleRangeCmd(args)
     if (#args < 1 or (args[1] or ''):lower() ~= 'rng') then return false; end
     local arg = (args[2] or 'toggle'):lower();
-    -- Verbose snapshot so the user sees WHY toggle might not stick.
-    -- Each failure path prints a one-line explanation.  Success also
-    -- prints one line so toggle is never fully silent on 'on'.
+    -- Fully silent snapshot.  No echoes on success OR failure -- user
+    -- runs /lac fwd rng status if they want to know why toggle didn't
+    -- stick.  Toggle-on sets rangeShoot=true only if the loadout is
+    -- actually usable.
     local function snapshot()
         local cur, slot = Core.currentAmmo();
         if (cur) then
             Core._lastAmmoId = cur.Id;
             Core._lastAmmoName = cur.Name;
             Core._lastAmmoSlot = slot;
-            Core.echo('rng: ready with %s (%s slot)', cur.Name or '?', slot);
             return;
         end
         local range = _slotItem(SLOT_RANGE);
-        if (not range) then
-            Core.echo('rng: nothing in Range slot -- equip a bow/gun/boomerang first');
-            Core.rangeShoot = false;
-            return;
-        end
+        if (not range) then Core.rangeShoot = false; return; end
         local wr = _itemRes(range.Id);
-        if (not wr) then
-            Core.echo('rng: Range item resource lookup failed (id=%s)', tostring(range.Id));
-            Core.rangeShoot = false;
-            return;
-        end
+        if (not wr) then Core.rangeShoot = false; return; end
         if (wr.Skill == SKILL_ARCHERY or wr.Skill == SKILL_MARKSMANSHIP) then
-            local rangeName = (wr.Name and wr.Name[1] and wr.Name[1]:gsub('%z.*$','')) or '?';
             local name, id = Core.findCompatibleAmmo(wr.Skill);
             if (name) then
                 pcall(function() gFunc.EquipSet({ Ammo = name }); end);
                 Core._lastAmmoId   = id;
                 Core._lastAmmoName = name;
                 Core._lastAmmoSlot = 'Ammo';
-                Core.echo('rng: auto-equipped %s for %s', name, rangeName);
                 return;
             end
-            -- No arrows found anywhere.
-            local kind = (wr.Skill == SKILL_ARCHERY) and 'arrows'
-                      or 'bullets/bolts';
-            Core.echo('rng: no %s found for %s (checked inv + wardrobes 1-5).  Add ammo or sub /NIN style, then retoggle.',
-                kind, rangeName);
-            Core.rangeShoot = false;
+            Core.rangeShoot = false;   -- no arrows/bullets -- silent off
             return;
         end
         if (wr.Skill == SKILL_THROWING) then
-            -- Throwing weapon in Range but Count==1 (returning thrower) or
-            -- not a stack we can use.  Returning-thrower fast path is fine.
-            if ((range.Count or 1) == 1) then
-                Core.echo('rng: returning-thrower (%s) ready', wr.Name and wr.Name[1] or '?');
-                return;
-            end
-            -- Should have been caught by currentAmmo above; defensive:
+            if ((range.Count or 1) == 1) then return; end  -- returning-thrower
             Core._lastAmmoId   = range.Id;
             Core._lastAmmoName = (wr.Name and wr.Name[1]) or '?';
             Core._lastAmmoSlot = 'Range';
-            Core.echo('rng: ready with %s (Range stack)', Core._lastAmmoName);
             return;
         end
-        Core.echo('rng: Range item is not a ranged weapon (%s, skill=%s)',
-            (wr.Name and wr.Name[1]) or '?', tostring(wr.Skill));
-        Core.rangeShoot = false;
+        Core.rangeShoot = false;   -- not a ranged weapon -- silent off
     end
     if (arg == 'on') then
         Core.rangeShoot = true; Core._nextRangeAt = 0; snapshot();
