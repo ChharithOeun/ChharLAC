@@ -1,6 +1,7 @@
 -- Chharizard DNC - LAC profile (dancer, waltz/samba/step, era WoTG)
 local profile = {}; local sets = {}; profile.Sets = sets;
 local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 
 sets.Idle = {
     Head="Walahra Turban", Neck="Peacock Amulet", Ear1="Suppanomimi", Ear2="Brutal Earring",
@@ -66,6 +67,7 @@ profile.OnUnload = function() Sub.echo("[Chharizard DNC] unloaded."); end
 profile.HandleDefault = function()
     gFunc.EquipSet(sets.Idle);
     if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
+    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'hp'); end
     Sub.tick(true);
 end
 profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); end

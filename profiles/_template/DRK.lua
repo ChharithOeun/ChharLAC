@@ -1,6 +1,7 @@
 -- Chharizard DRK - LAC profile (2H DPS, Souleater/Last Resort, era)
 local profile = {}; local sets = {}; profile.Sets = sets;
 local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 
 sets.Idle = {
     Head="Walahra Turban", Neck="Chivalrous Chain", Ear1="Merman's Earring", Ear2="Ethereal Earring",
@@ -56,6 +57,7 @@ profile.OnUnload = function() Sub.echo("[Chharizard DRK] unloaded."); end
 profile.HandleDefault = function()
     gFunc.EquipSet(sets.Idle);
     if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
+    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'mp'); end
     Sub.tick(true);
 end
 profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); end

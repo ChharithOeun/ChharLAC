@@ -147,6 +147,7 @@ end
 profile.HandleDefault = function()
     gFunc.EquipSet(sets.Idle);
     if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
+    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'hp'); end
     Sub.tick(true);
     Core.trainTick();
 end
