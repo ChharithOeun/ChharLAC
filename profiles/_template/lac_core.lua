@@ -1191,8 +1191,7 @@ function Core.rangeTick()
     -- chakram stacks, pebbles).
     local cur, slot = Core.currentAmmo();
     if (not cur) then
-        -- Empty -- try to refresh the last known projectile into the
-        -- same slot it used to occupy.
+        -- Empty -- try to refresh the last known projectile.
         if (Core._lastAmmoId and Core._lastAmmoSlot) then
             local c, _ = _findAmmoStack(Core._lastAmmoId);
             if (c and Core._lastAmmoName) then
@@ -1202,10 +1201,20 @@ function Core.rangeTick()
                 if (ok) then Core._nextRangeAt = now + 1.0; return; end
             end
         end
-        -- Nothing left; stop silently so no chat spam.
-        Core.rangeShoot = false;
+        -- Nothing left.  Don't flip rangeShoot off on the first try; the
+        -- user may still be equipping gear or just toggled on while gear-
+        -- swapping.  Give it 15s of grace so a HandleDefault clobber
+        -- doesn't kill the toggle.
+        Core._outOfAmmoSince = Core._outOfAmmoSince or now;
+        if (now - Core._outOfAmmoSince > 15) then
+            Core.echo('rng: out of ammo for 15s, disabling.  /lac fwd rng toggle to retry.');
+            Core.rangeShoot = false;
+            Core._outOfAmmoSince = nil;
+        end
+        Core._nextRangeAt = now + 2.0;   -- re-check soon
         return;
     end
+    Core._outOfAmmoSince = nil;    -- reset grace timer whenever we see ammo
 
     -- Remember what we're shooting so refresh works later.
     Core._lastAmmoId   = cur.Id;
@@ -1222,31 +1231,66 @@ end
 local function handleRangeCmd(args)
     if (#args < 1 or (args[1] or ''):lower() ~= 'rng') then return false; end
     local arg = (args[2] or 'toggle'):lower();
+    -- Verbose snapshot so the user sees WHY toggle might not stick.
+    -- Each failure path prints a one-line explanation.  Success also
+    -- prints one line so toggle is never fully silent on 'on'.
     local function snapshot()
         local cur, slot = Core.currentAmmo();
         if (cur) then
             Core._lastAmmoId = cur.Id;
             Core._lastAmmoName = cur.Name;
             Core._lastAmmoSlot = slot;
+            Core.echo('rng: ready with %s (%s slot)', cur.Name or '?', slot);
             return;
         end
-        -- Nothing matched -- probably Ammo slot has Fire Bomblet or similar
-        -- melee proc item.  Scan inventory for compatible ammo for the
-        -- currently-equipped Range weapon and auto-equip it.
         local range = _slotItem(SLOT_RANGE);
-        if (not range) then return; end
+        if (not range) then
+            Core.echo('rng: nothing in Range slot -- equip a bow/gun/boomerang first');
+            Core.rangeShoot = false;
+            return;
+        end
         local wr = _itemRes(range.Id);
-        if (not wr) then return; end
+        if (not wr) then
+            Core.echo('rng: Range item resource lookup failed (id=%s)', tostring(range.Id));
+            Core.rangeShoot = false;
+            return;
+        end
         if (wr.Skill == SKILL_ARCHERY or wr.Skill == SKILL_MARKSMANSHIP) then
+            local rangeName = (wr.Name and wr.Name[1] and wr.Name[1]:gsub('%z.*$','')) or '?';
             local name, id = Core.findCompatibleAmmo(wr.Skill);
             if (name) then
                 pcall(function() gFunc.EquipSet({ Ammo = name }); end);
                 Core._lastAmmoId   = id;
                 Core._lastAmmoName = name;
                 Core._lastAmmoSlot = 'Ammo';
-                Core.echo('rng: auto-equipped %s for ranged attack', name);
+                Core.echo('rng: auto-equipped %s for %s', name, rangeName);
+                return;
             end
+            -- No arrows found anywhere.
+            local kind = (wr.Skill == SKILL_ARCHERY) and 'arrows'
+                      or 'bullets/bolts';
+            Core.echo('rng: no %s found for %s (checked inv + wardrobes 1-5).  Add ammo or sub /NIN style, then retoggle.',
+                kind, rangeName);
+            Core.rangeShoot = false;
+            return;
         end
+        if (wr.Skill == SKILL_THROWING) then
+            -- Throwing weapon in Range but Count==1 (returning thrower) or
+            -- not a stack we can use.  Returning-thrower fast path is fine.
+            if ((range.Count or 1) == 1) then
+                Core.echo('rng: returning-thrower (%s) ready', wr.Name and wr.Name[1] or '?');
+                return;
+            end
+            -- Should have been caught by currentAmmo above; defensive:
+            Core._lastAmmoId   = range.Id;
+            Core._lastAmmoName = (wr.Name and wr.Name[1]) or '?';
+            Core._lastAmmoSlot = 'Range';
+            Core.echo('rng: ready with %s (Range stack)', Core._lastAmmoName);
+            return;
+        end
+        Core.echo('rng: Range item is not a ranged weapon (%s, skill=%s)',
+            (wr.Name and wr.Name[1]) or '?', tostring(wr.Skill));
+        Core.rangeShoot = false;
     end
     if (arg == 'on') then
         Core.rangeShoot = true; Core._nextRangeAt = 0; snapshot();
@@ -1258,13 +1302,20 @@ local function handleRangeCmd(args)
         if (Core.rangeShoot) then snapshot(); end
     elseif (arg == 'status' or arg == '?') then
         local thrower = Core.isReturningThrower();
-        Core.echo('rng=%s  mode=%s  ammo=%s(%s) in %s  next in %.1fs',
+        Core.echo('rng=%s  mode=%s  last-ammo=%s in %s',
             tostring(Core.rangeShoot),
             thrower and 'returning-thrower' or 'consumable',
             tostring(Core._lastAmmoName),
-            tostring(Core._lastAmmoId),
-            tostring(Core._lastAmmoSlot),
-            math.max(0, Core._nextRangeAt - os.clock()));
+            tostring(Core._lastAmmoSlot));
+        -- Live introspection to explain what Core sees RIGHT NOW.
+        local range = _slotItem(SLOT_RANGE);
+        local ammo  = _slotItem(SLOT_AMMO);
+        local rName = (range and _itemRes(range.Id) and _itemRes(range.Id).Name and _itemRes(range.Id).Name[1]) or 'empty';
+        local aName = (ammo  and _itemRes(ammo.Id)  and _itemRes(ammo.Id).Name  and _itemRes(ammo.Id).Name[1])  or 'empty';
+        local rSkill = range and _itemRes(range.Id) and _itemRes(range.Id).Skill or nil;
+        Core.echo('   Range: %s (skill=%s)  Ammo: %s', rName, tostring(rSkill), aName);
+        local cur, slot = Core.currentAmmo();
+        Core.echo('   currentAmmo now: %s in %s', cur and cur.Name or 'nil', tostring(slot));
     end
     return true;
 end
