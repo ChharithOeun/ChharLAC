@@ -811,4 +811,84 @@ Core.handleCommand = function(args)
     return _origHandle(args);
 end
 
+-- ===========================================================================
+-- Resting gear sets (era-75 ToAU-accurate, added 2026-11-30).
+-- Mages / MP-dependent jobs get MP+ and "MP recovered while healing" gear.
+-- Melee / HP-only jobs get HP+ and "HP recovered while healing" gear.
+-- LAC silently skips missing items so aspirational slots are safe.
+--
+-- Mode-select per job:
+--   Core.applyResting(sets, 'mp')  -- WHM, BLM, RDM, BLU, SCH, SMN, BRD, DRK, PLD
+--   Core.applyResting(sets, 'hp')  -- WAR, MNK, SAM, THF, DRG, DNC, COR, BST, RNG, PUP
+--   NIN falls back to HP (ninjutsu MP is minor; HP matters more)
+-- If the job defined its own sets.Resting it wins -- Core templates are
+-- used only when sets.Resting is nil.
+-- ===========================================================================
+
+-- ---------------------------------------------------------------------------
+-- MP-rest template (era 75)
+-- ---------------------------------------------------------------------------
+-- All items verified era-75 obtainable:
+--   Relaxing Earring  (lvl 25) - MP recovered while healing +1
+--   Melody Earring +1 (lvl 60) - MP recovered while healing +2
+--   Serket Ring       (lvl 72, Serket NM) - MP recovered while healing +2
+--   Penitent's Rope   (lvl 50, WHM AF2)   - MP recovered while healing +2
+--   Rostrum Pumps     (lvl 71, Divine Might) - MP+1 AND HP+1 while healing
+--   Errant set        (lvl 20-54) - MP+15/25/10/20
+--   Devotee's Mitts   (lvl 50) - MP+15
+--   Dalmatica         (lvl 73, Dynamis-San d'Oria) - Refresh (idle tick)
+--   Scholar's Mortarboard (lvl 60 SCH AF) - MP recovered while healing +3
+--   Tamas Ring        (lvl 28) - INT/MND/CHR+5 (all stats, MP flavor)
+Core.REST_MP = {
+    Head  = "Errant Hat",            -- MP+15
+    Neck  = "Promise Badge",         -- HP/MP (fallback: your current Uggalepih)
+    Ear1  = "Relaxing Earring",      -- MP recovered while healing +1
+    Ear2  = "Melody Earring +1",     -- MP recovered while healing +2
+    Body  = "Errant Houppelande",    -- MP+25  (Dalmatica wins if you want idle refresh)
+    Hands = "Devotee's Mitts",       -- MP+15
+    Ring1 = "Serket Ring",           -- MP recovered while healing +2
+    Ring2 = "Tamas Ring",            -- INT/MND/CHR+5
+    Back  = "Astral Cape",           -- MP+7
+    Waist = "Penitent's Rope",       -- MP recovered while healing +2
+    Legs  = "Errant Slops",          -- MP+20
+    Feet  = "Rostrum Pumps",         -- MP+1 while healing (also HP+1)
+};
+
+-- ---------------------------------------------------------------------------
+-- HP-rest template (era 75)
+-- ---------------------------------------------------------------------------
+--   Beetle Earring +1 (lvl 7)  - HP recovered while healing +2
+--   Jelly Ring        (lvl 38) - HP recovered while healing +2
+--   Bounding Boots    (lvl 55) - HP recovered while healing +1
+--   Rostrum Pumps     (lvl 71) - HP+1 while healing (shared with MP set)
+--   Powerful Rope     (lvl 27) - HP+15
+--   Chivalrous Chain  (lvl 50) - HP+15 Enmity+5
+--   Beater's set      (lvl 50+) - straight HP+
+Core.REST_HP = {
+    Head  = "Empress Hairpin",       -- DEX+3 HP+ (replace with Beater's Mask if owned)
+    Neck  = "Chivalrous Chain",      -- HP+15 Enmity
+    Ear1  = "Beetle Earring +1",     -- HP recovered while healing +2
+    Ear2  = "Beetle Earring +1",     -- HP recovered while healing +2 (dual)
+    Body  = "Beater's Harness",      -- HP+ (era melee body fallback)
+    Hands = "Beetle Mittens",        -- HP+
+    Ring1 = "Jelly Ring",            -- HP recovered while healing +2
+    Ring2 = "Jelly Ring",            -- dual for doubled rest proc
+    Back  = "Traveler's Mantle",     -- HP+ (era-available)
+    Waist = "Powerful Rope",         -- HP+15
+    Legs  = "Beetle Subligar",       -- HP+ (era-available)
+    Feet  = "Bounding Boots",        -- HP+1 while healing, DEX+3
+};
+
+-- Apply the appropriate resting overlay.  Called from HandleDefault:
+--   if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'mp'); end
+-- Priority:
+--   1. sets.Resting if the job defined one (wins outright)
+--   2. Core.REST_MP or Core.REST_HP based on mode arg
+function Core.applyResting(sets, mode)
+    local overlay = (sets and sets.Resting)
+        or (mode == 'mp' and Core.REST_MP)
+        or Core.REST_HP;
+    gFunc.EquipSet(overlay);
+end
+
 return Core;

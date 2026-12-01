@@ -100,7 +100,7 @@ profile.HandleDefault = function()
     if (pet) then gFunc.EquipSet(sets.Perp);
     else gFunc.EquipSet(sets.Idle); end
     if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
-    if (gData.GetPlayer().Status == 'Resting') then gFunc.EquipSet(sets.Resting); end
+    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'mp'); end
     autoTick();
     Sub.tick(true);
     Core.trainTick();

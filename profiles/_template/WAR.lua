@@ -114,6 +114,7 @@ profile.OnUnload = function() Sub.echo("[Chharizard WAR] Profile unloaded."); en
 profile.HandleDefault = function()
     gFunc.EquipSet(sets.Idle);
     if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
+    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'hp'); end
     Sub.tick(true);
 end
 profile.HandleEngaged = function()

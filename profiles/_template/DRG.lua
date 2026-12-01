@@ -1,6 +1,7 @@
 -- Chharizard DRG - LAC profile (polearm, jumps, era)
 local profile = {}; local sets = {}; profile.Sets = sets;
 local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 
 sets.Idle = {
     Head="Wyvern Helm", Neck="Peacock Amulet", Ear1="Merman's Earring", Ear2="Ethereal Earring",
@@ -45,6 +46,7 @@ profile.OnUnload = function() Sub.echo("[Chharizard DRG] unloaded."); end
 profile.HandleDefault = function()
     gFunc.EquipSet(sets.Idle);
     if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
+    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'hp'); end
     Sub.tick(true);
 end
 profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); end

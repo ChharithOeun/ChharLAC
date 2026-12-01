@@ -36,6 +36,7 @@ local profile = {};
 local sets = {};
 profile.Sets = sets;
 local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 
 -- ---------------------------------------------------------------------------
 -- Runtime config
@@ -277,6 +278,7 @@ profile.HandleDefault = function()
     -- Default to PDT idle (tank stance) unless we've got HP room
     gFunc.EquipSet(sets.Idle);
     if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
+    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'mp'); end
     if (profile._autoTick) then profile._autoTick(); end
     Sub.tick(true);
 end

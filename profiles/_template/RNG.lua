@@ -48,6 +48,7 @@ local profile = {};
 local sets = {};
 profile.Sets = sets;
 local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 
 -- ---------------------------------------------------------------------------
 -- Simple mode state -- replaces gcinclude/gcdisplay so we don't need any
@@ -488,6 +489,7 @@ profile.HandleDefault = function()
     if (gData.GetPlayer().IsMoving) then
         gFunc.EquipSet(sets.Movement);
     end
+    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'hp'); end
     Sub.tick(true);  -- shared subjob automation tick (DRG/NIN/SAM/etc.)
 end
 

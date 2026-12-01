@@ -1,6 +1,7 @@
 -- Chharizard BST - LAC profile (pet management, era)
 local profile = {}; local sets = {}; profile.Sets = sets;
 local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 local Pet = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/bst_pet.lua');
 
 sets.Idle = {
@@ -93,6 +94,7 @@ profile.HandleDefault = function()
         gFunc.EquipSet(sets.Idle);
     end
     if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
+    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'hp'); end
     autoTick();
     Sub.tick(true);
 end
