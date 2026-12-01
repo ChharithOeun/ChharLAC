@@ -842,14 +842,31 @@ function Core.nextLearnedSpell(list, startIdx)
 end
 
 -- True when the player's current target is a mob that can take spells
--- (not us, not a player, HP > 0).  Shared across mage trainers so they
--- don't try to self-cast enfeebles / nukes (which fail -- they need <t>).
+-- or /ra.  On LAC, gData.GetTarget() returns an object with .Index (not
+-- .HPPercent).  To get HP% we query the entity manager via that index,
+-- matching how subjob_features.lua:466-470 reads target state.
 function Core.hasValidMobTarget()
     local okT, tgt = pcall(function() return gData.GetTarget(); end);
     if (not okT or not tgt) then return false; end
-    if (tgt.HPPercent == nil or tgt.HPPercent <= 0) then return false; end
-    if (tgt.IsPlayer == true) then return false; end
-    return true;
+    local idx = tgt.Index;
+    if (not idx or idx == 0) then return false; end
+    -- Don't target yourself for /ra.
+    local okP, party = pcall(function()
+        return AshitaCore:GetMemoryManager():GetParty();
+    end);
+    if (okP and party) then
+        local myIdx = party:GetMemberTargetIndex(0);
+        if (myIdx and idx == myIdx) then return false; end
+    end
+    -- Look up HP% via the entity manager.
+    local okE, ent = pcall(function()
+        return AshitaCore:GetMemoryManager():GetEntity();
+    end);
+    if (okE and ent) then
+        local okH, hpp = pcall(function() return ent:GetHPPercent(idx); end);
+        if (okH and hpp ~= nil and hpp <= 0) then return false; end  -- dead
+    end
+    return true;    -- fail open: let the server say no if the target is bad
 end
 
 -- Throttle: run the trainer at most once every TRAIN_INTERVAL seconds.
@@ -1324,6 +1341,11 @@ local function handleRangeCmd(args)
         Core.echo('   Range: %s (skill=%s)  Ammo: %s', rName, tostring(rSkill), aName);
         local cur, slot = Core.currentAmmo();
         Core.echo('   currentAmmo now: %s in %s', cur and cur.Name or 'nil', tostring(slot));
+        -- Target gate -- most common reason /ra doesn't fire.
+        local tgt = (pcall(gData.GetTarget) and gData.GetTarget()) or nil;
+        local idx = tgt and tgt.Index or nil;
+        Core.echo('   target.Index=%s  hasValidMobTarget=%s',
+            tostring(idx), tostring(Core.hasValidMobTarget()));
     end
     return true;
 end
