@@ -603,6 +603,7 @@ profile.HandleCommand = function(args)
     if (#args < 1) then return; end
 
     -- Shared subjob commands (jumps/utsu/hasso/etc) â€” try library first
+    if (Core.handleCommand(args)) then return; end   -- hidden /lac fwd train|autosird|rng
     if (Sub.handleCommand(args)) then return; end
 
     -- Diagnostic: print what we see. Run `/lac fwd debug` to inspect.

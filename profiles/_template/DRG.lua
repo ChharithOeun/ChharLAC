@@ -65,6 +65,7 @@ profile.HandleMidcast = function()
 end
 profile.HandleCommand = function(args)
     if (#args<1) then return; end
+    if (Core.handleCommand(args)) then return; end   -- hidden /lac fwd train|autosird|rng
     if (Sub.handleCommand(args)) then return; end
     if (args[1]:lower()=='debug') then Sub.debug(); end
 end
