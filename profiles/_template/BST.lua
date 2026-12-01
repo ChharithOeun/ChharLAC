@@ -50,6 +50,7 @@ sets.Midcast = { Utsusemi = { Head="Walahra Turban" } };
 
 profile.OnLoad = function()
     gSettings.AllowAddSet=true;
+    Core.ensurePlugin('NoBlink');  -- anti-flicker across gear swaps
     Pet.hook(); Pet.hookHUD();
     Sub.echo("[Chharizard BST] loaded (pet HUD + JA tracker active).");
 end
@@ -105,8 +106,7 @@ profile.HandleEngaged = function()
 end
 profile.HandleWeaponskill = function()
     local ws = gData.GetAction().Name;
-    if (sets.WS[ws]) then gFunc.EquipSet(sets.WS[ws]);
-    else gFunc.EquipSet(sets.WS.Default); end
+    gFunc.EquipSet(Core.resolveWS(sets, ws));
 end
 profile.HandleAbility = function()
     local ja = gData.GetAction().Name; if (sets.JA[ja]) then gFunc.EquipSet(sets.JA[ja]); end

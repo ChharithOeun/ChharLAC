@@ -112,6 +112,7 @@ sets.JA["Ebullience"]  = { Head="Scholar's Mortarboard" };
 
 profile.OnLoad = function()
     gSettings.AllowAddSet = true;
+    Core.ensurePlugin('NoBlink');  -- anti-flicker across gear swaps
     Core.registerTrainer(schTrainer);
     if (not Sub.jobLive('SCH')) then
         print("[Chharizard SCH] WARNING: SCH not yet unlocked on server '"..Sub.server..
@@ -125,14 +126,12 @@ profile.OnUnload = function()
 end
 
 profile.HandleDefault = function()
-    gFunc.EquipSet(sets.Idle);
-    if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
-    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'mp'); end
+    gFunc.EquipSet(Core.resolveIdle(sets, 'mp'));  -- Idle+Movement+Resting in one swap
     Sub.tick(true);
     Core.trainTick();
 end
 profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); Core.trainTick(); end
-profile.HandleWeaponskill = function() gFunc.EquipSet(sets.WS.Default); end
+profile.HandleWeaponskill = function() gFunc.EquipSet(Core.resolveWS(sets, ws)); end
 profile.HandleAbility = function()
     local ja = gData.GetAction().Name; if (sets.JA[ja]) then gFunc.EquipSet(sets.JA[ja]); end
 end

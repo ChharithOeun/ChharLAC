@@ -399,6 +399,7 @@ sets.Midcast.Healing = {
 
 profile.OnLoad = function()
     gSettings.AllowAddSet = true;
+    Core.ensurePlugin('NoBlink');  -- anti-flicker across gear swaps
     Sub.echo("[Chharizard RNG] Profile loaded.");
 end
 
@@ -485,11 +486,7 @@ profile._jumpTick = function()
 end
 
 profile.HandleDefault = function()
-    gFunc.EquipSet(sets.Idle);
-    if (gData.GetPlayer().IsMoving) then
-        gFunc.EquipSet(sets.Movement);
-    end
-    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'hp'); end
+    gFunc.EquipSet(Core.resolveIdle(sets, 'hp'));  -- Idle+Movement+Resting in one swap
     Sub.tick(true);  -- shared subjob automation tick (DRG/NIN/SAM/etc.)
 end
 
@@ -521,7 +518,7 @@ profile.HandleWeaponskill = function()
     if (sets.WS[ws]) then
         gFunc.EquipSet(sets.WS[ws]);
     else
-        gFunc.EquipSet(sets.WS.Default);
+        gFunc.EquipSet(Core.resolveWS(sets, ws));
     end
 end
 

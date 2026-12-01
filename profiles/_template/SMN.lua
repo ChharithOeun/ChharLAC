@@ -68,6 +68,7 @@ sets.JA["Elemental Siphon"] = { Head="Summoner's Horn" };
 
 profile.OnLoad = function()
     gSettings.AllowAddSet=true;
+    Core.ensurePlugin('NoBlink');  -- anti-flicker across gear swaps
     Avatar.hook(); Avatar.hookHUD();
     Core.registerTrainer(smnTrainer);
     Sub.echo("[Chharizard SMN] loaded (avatar HUD + BP tracker active).");
@@ -116,7 +117,7 @@ profile.HandleEngaged = function()
     Sub.tick(true);
     Core.trainTick();
 end
-profile.HandleWeaponskill = function() gFunc.EquipSet(sets.WS.Default); end
+profile.HandleWeaponskill = function() gFunc.EquipSet(Core.resolveWS(sets, ws)); end
 profile.HandleAbility = function()
     local ja = gData.GetAction().Name; if (sets.JA[ja]) then gFunc.EquipSet(sets.JA[ja]); end
 end
