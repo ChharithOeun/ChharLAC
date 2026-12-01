@@ -46,13 +46,18 @@ sets.Perp = {
 };
 
 sets.Precast = { FastCast = { Ear1="Loquac. Earring", Body="Summoner's Doublet" } };
+-- BP Rage/Ward scale from Summoning skill + Pet: MAB/Pot, NOT master INT.
+-- The full Summoner's AF set is the right base.  Cure uses master MND
+-- when subbed /WHM.
 sets.Midcast = {
-    BloodPactRage = { Head="Summoner's Horn", Neck="Summoner's Horn", Body="Summoner's Doublet",
-                      Hands="Summoner's Bracers", Legs="Summoner's Spats", Feet="Summoner's Pigaches" },
-    BloodPactWard = { Head="Summoner's Horn", Body="Summoner's Doublet", Hands="Summoner's Bracers" },
-    Cure          = { Body="Dalmatica" },
-    Enhancing     = { Neck="Colossus's Torque" },
-    Utsusemi      = { Head="Walahra Turban" },
+    BloodPactRage = { Head="Summoner's Horn", Body="Summoner's Doublet",
+                      Hands="Summoner's Bracers", Legs="Summoner's Spats",
+                      Feet="Summoner's Pigaches" },
+    BloodPactWard = { Head="Summoner's Horn", Body="Summoner's Doublet",
+                      Hands="Summoner's Bracers" },
+    Cure = Core.STAT_MND,
+    ['Enhancing Magic'] = { Neck="Colossus's Torque" },
+    Utsusemi = { Head="Walahra Turban" },
 };
 
 sets.WS = { Default = { Head="Nashira Turban", Body="Summoner's Doublet" } };
@@ -121,7 +126,7 @@ profile.HandleMidcast = function()
     if (sp.Skill == 'BloodPactRage') then gFunc.EquipSet(sets.Midcast.BloodPactRage);
     elseif (sp.Skill == 'BloodPactWard') then gFunc.EquipSet(sets.Midcast.BloodPactWard);
     elseif (sp.Name:contains('Cure')) then gFunc.EquipSet(sets.Midcast.Cure);
-    elseif (sp.Skill == 'Enhancing Magic') then gFunc.EquipSet(sets.Midcast.Enhancing);
+    elseif (sp.Skill and sets.Midcast[sp.Skill]) then gFunc.EquipSet(sets.Midcast[sp.Skill]);
     elseif (sp.Name:contains('Utsusemi')) then gFunc.EquipSet(sets.Midcast.Utsusemi); end
 end
 profile.HandleCommand = function(args)

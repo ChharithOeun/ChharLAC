@@ -891,4 +891,98 @@ function Core.applyResting(sets, mode)
     gFunc.EquipSet(overlay);
 end
 
+-- ===========================================================================
+-- Stat-boost midcast templates (era-75, 2026-11-30).
+-- Phoenix magic.lua anchors the math:
+--   Cure  = ((MND/2) + (VIT/4) + HealingSkill - basepower) / divisor + ...
+--           then * (1 + CurePot[cap50] + CurePotII[cap30]) * day/weather * ...
+--   Nuke  = (dINT * fTP * elementalBonuses) -- INT dominates the magic portion
+--   Song  = CHR + Singing + instrument skill -> potency
+--
+-- Use Core.layer(Core.STAT_MND, <per-spell overlay>) in your sets.Midcast.
+-- LAC silently skips missing items; aspirational slots are safe.
+-- ===========================================================================
+
+-- +MND / Cure Potency set (healing magic)
+--   Phalaina Locket   (ENM-72)  Cure Potency +5%
+--   Melody Earring +1 (lvl 60)  MND+ (also MP-while-healing covered in REST_MP)
+--   Magnetic Earring  (lvl 45)  MND+3
+--   Alb Cornette      (lvl 50)  MND+3 CHR+3 Enhancing skill +2
+--   Cleric's Mitts    (lvl 54)  MND+3 Healing skill +2 (AF)
+--   Nexus Cape        (lvl 75)  Cure Potency +4%
+--   Cleric's Belt     (lvl 55)  Enhancing +3 Healing +3 CHR+1
+--   Cleric's Pantaloons (lvl 70) Cure Potency +5% (AF+1)
+--   Herald's Gaiters  (lvl 74)  MND+5 CHR+5
+--   Ether Ring        (lvl 54)  MP recovered while healing (idle)
+--   Tamas Ring        (lvl 28)  DEX/INT/MND/CHR+5 all-stat
+Core.STAT_MND = {
+    Head  = "Alb Cornette",
+    Neck  = "Phalaina Locket",       -- Cure Potency +5
+    Ear1  = "Magnetic Earring",      -- MND+3
+    Ear2  = "Melody Earring +1",     -- MND+3 while healing
+    Body  = "Cleric's Briault",      -- MND+3 Divine skill+5
+    Hands = "Cleric's Mitts",        -- MND+3 Healing+2
+    Ring1 = "Tamas Ring",            -- all stats +5
+    Ring2 = "Ether Ring",            -- MP refund on heal (idle utility)
+    Back  = "Nexus Cape",            -- Cure Potency +4
+    Waist = "Cleric's Belt",         -- Enh+3 Healing+3
+    Legs  = "Cleric's Pantaloons",   -- Cure Potency +5
+    Feet  = "Herald's Gaiters",      -- MND+5
+};
+
+-- +INT / Magic Attack set (elemental/dark nukes, enfeeble macc flank)
+--   Hashishin Kavuk    (lvl 73)  INT+5 MACC+5 (WoTG BLM AF3)
+--   Elemental Torque   (lvl 60)  INT+5 MND+5
+--   Moldavite Earring  (lvl 60)  MATT+4
+--   Hecate's Earring   (lvl 71)  Elemental skill +5 MATT+2
+--   Igqira Weskit      (lvl 60)  MATT+5 INT+3  (ENM drop)
+--   Hashishin Bazubands(lvl 73)  INT+5 MACC+5
+--   Snow Ring          (lvl 24)  INT+2
+--   Icesoul Ring       (lvl 68)  INT+3 Ice MAB (bursty swap)
+--   Omniscient Ring    (lvl 71)  INT+5
+--   Smilodon Mantle    (lvl 68)  DEX+2 INT+2 (ToAU)
+--   Elemental Obi      (lvl 68)  +10 INT on matching day/weather (big)
+--   Hashishin Tayt     (lvl 73)  INT+5 MACC+5
+--   Mahatma Houseaux   (lvl 71)  INT+3 (ENM relic feet)
+Core.STAT_INT = {
+    Head  = "Hashishin Kavuk",
+    Neck  = "Elemental Torque",
+    Ear1  = "Moldavite Earring",
+    Ear2  = "Hecate's Earring",
+    Body  = "Igqira Weskit",
+    Hands = "Hashishin Bazubands",
+    Ring1 = "Snow Ring",
+    Ring2 = "Icesoul Ring",
+    Back  = "Smilodon Mantle",
+    Waist = "Elemental Obi",         -- auto-swap to day/weather belt is a later polish
+    Legs  = "Hashishin Tayt",
+    Feet  = "Mahatma Houseaux",
+};
+
+-- +CHR / Song set (BRD singing).
+--   Bard's Roundlet   (lvl 56 BRD AF) Singing +5, Wind +10, CHR+3
+--   Aoidos' Calot     (lvl 75 BRD relic)  CHR+5 Singing+ (if owned; AF dominant at 36)
+--   Musical Earring   (lvl 40)  CHR+2 Singing skill+1
+--   Loquac. Earring   (lvl 50)  FastCast+2 (pre-swap tail)
+--   Bard's Jstcorps   (lvl 56 BRD AF) Singing+10 CHR+5
+--   Bard's Cuffs      (lvl 52 BRD AF) CHR+5
+--   Chanter's Torque  (lvl 40)  Singing +4
+--   Corsette +1       (lvl 25)  CHR+5
+--   Bard's Cannions   (lvl 54 BRD AF) Precast song+5
+--   Bard's Slippers   (lvl 50 BRD AF) Nightingale/Troubadour +recast reduction
+Core.STAT_CHR = {
+    Head  = "Bard's Roundlet",       -- Singing+5
+    Neck  = "Chanter's Torque",      -- Singing+4
+    Ear1  = "Musical Earring",       -- CHR+2 Singing+1
+    Ear2  = "Loquac. Earring",       -- FC tail
+    Body  = "Bard's Jstcorps",       -- Singing+10 CHR+5
+    Hands = "Bard's Cuffs",          -- CHR+5
+    Ring1 = "Tamas Ring",            -- CHR+5
+    Ring2 = "Star Ring",             -- INT+MND no CHR, fallback
+    Back  = "Rainbow Cape",          -- all stats +2
+    Waist = "Corsette +1",           -- CHR+5
+    Legs  = "Bard's Cannions",       -- Song precast +5
+    Feet  = "Bard's Slippers",       -- Nightingale/Troubadour
+};
+
 return Core;

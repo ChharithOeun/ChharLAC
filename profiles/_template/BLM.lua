@@ -23,17 +23,27 @@ local staff = {
     Lightning="Thunder Staff", Water="Water Staff", Light="Light Staff", Dark="Dark Staff",
 };
 
+-- Midcast: Phoenix magic.lua -- dINT is the dominant stat for all nukes.
+-- Core.STAT_INT is a full ERA-75 INT/MACC/MAB kit; overlay per-element gear
+-- on top (Uggalepih for MACC floor, element-obi later for day/weather burst).
 sets.Midcast = {
-    Elemental = {
-        Head="Walahra Turban", Neck="Uggalepih Pendant", Ear1="Loquac. Earring", Ear2="Moldavite Earring",
-        Body="Igqira Weskit", Hands="Summoner's Bracers", Ring1="Snow Ring", Ring2="Star Ring",
-        Back="Bat Cape", Waist="Sacro Cord", Legs="Igqira Lappas", Feet="Summoner's Pigaches",
-    },
-    Enfeebling = { Neck="Uggalepih Pendant", Body="Igqira Weskit", Feet="Summoner's Pigaches" },
-    Enhancing  = { Neck="Colossus's Torque", Body="Nashira Manteel", Hands="Nashira Gages" },
-    Dark       = { Head="Nashira Turban", Body="Igqira Weskit", Hands="Summoner's Bracers" },  -- Drain/Aspir
-    Cure       = { Body="Dalmatica", Legs="Nashira Seraweels" },
-    Utsusemi   = { Head="Walahra Turban" },
+    ['Elemental Magic'] = Core.layer(Core.STAT_INT, {
+        Ear1 = "Loquac. Earring",       -- FC tail (BLM gets no innate FC)
+        Waist = "Sacro Cord",            -- MP > Elemental Obi floor when off-day
+    }),
+    ['Enfeebling Magic'] = Core.layer(Core.STAT_INT, {
+        Neck = "Uggalepih Pendant",     -- MACC trumps INT here
+        Feet = "Summoner's Pigaches",   -- Enfeebling Magic skill
+    }),
+    ['Enhancing Magic'] = { Neck="Colossus's Torque", Body="Nashira Manteel",
+                            Hands="Nashira Gages" },
+    ['Dark Magic'] = Core.layer(Core.STAT_INT, {
+        Head = "Nashira Turban",
+        Neck = "Uggalepih Pendant",     -- Drain/Aspir want MACC
+    }),
+    -- Cures while subbed -- MND wins (just like WHM).
+    Cure = Core.layer(Core.STAT_MND, { Ear1="Loquac. Earring" }),
+    Utsusemi = { Head="Walahra Turban" },
 };
 
 sets.WS = { Default = { Head="Walahra Turban", Body="Igqira Weskit" } };
@@ -85,15 +95,17 @@ end
 profile.HandlePrecast = function() gFunc.EquipSet(sets.Precast.FastCast); end
 profile.HandleMidcast = function()
     local sp = gData.GetAction();
-    local elem = sp.Element;
-    if (sp.Skill == 'Elemental Magic') then
-        gFunc.EquipSet(sets.Midcast.Elemental);
-        if (elem and staff[elem]) then gFunc.EquipSet({ Main=staff[elem] }); end
-    elseif (sp.Skill == 'Enfeebling Magic') then gFunc.EquipSet(sets.Midcast.Enfeebling);
-    elseif (sp.Skill == 'Enhancing Magic') then gFunc.EquipSet(sets.Midcast.Enhancing);
-    elseif (sp.Skill == 'Dark Magic') then gFunc.EquipSet(sets.Midcast.Dark);
-    elseif (sp.Name:contains('Cure')) then gFunc.EquipSet(sets.Midcast.Cure);
-    elseif (sp.Name:contains('Utsusemi')) then gFunc.EquipSet(sets.Midcast.Utsusemi); end
+    if (sp.Name:contains('Cure')) then
+        gFunc.EquipSet(sets.Midcast.Cure);
+    elseif (sp.Skill and sets.Midcast[sp.Skill]) then
+        gFunc.EquipSet(sets.Midcast[sp.Skill]);
+        -- Element-matched staff overlay for nukes; adds MAB on matching day.
+        if (sp.Skill == 'Elemental Magic' and sp.Element and staff[sp.Element]) then
+            gFunc.EquipSet({ Main = staff[sp.Element] });
+        end
+    elseif (sp.Name:contains('Utsusemi')) then
+        gFunc.EquipSet(sets.Midcast.Utsusemi);
+    end
 end
 profile.HandleCommand = function(args)
     if (#args<1) then return; end

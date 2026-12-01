@@ -132,18 +132,21 @@ sets.Precast = {
 sets.Midcast = {
     Default = { Head="Bard's Roundlet", Body="Bard's Jstcorps" },
 
-    -- Per-skill (spell.Skill):
-    ['Singing']            = { Head="Bard's Roundlet", Neck="Flute Belt",
-                                Ear1="Musical Earring", Body="Bard's Jstcorps",
-                                Hands="Bard's Cuffs", Legs="Bard's Cannions",
-                                Feet="Bard's Slippers" },
-    ['Enfeebling Magic']   = { Neck="Uggalepih Pendant", Head="Walahra Turban" },
-    ['Healing Magic']      = { Body="Bard's Jstcorps" },
+    -- Per-skill (spell.Skill): CHR + Singing skill drive song potency per
+    -- Phoenix bard.lua; Core.STAT_CHR is the full ERA-75 kit.  Per-song-type
+    -- gear (SongWind/String/Lyre) layered on top in HandleMidcast.
+    ['Singing']            = Core.STAT_CHR,
+    ['Enfeebling Magic']   = Core.layer(Core.STAT_INT, {
+        Neck="Uggalepih Pendant", Head="Walahra Turban",
+    }),
+    ['Healing Magic']      = Core.layer(Core.STAT_MND, {
+        Body="Bard's Jstcorps",  -- keep BRD cure boost
+    }),
 
-    -- Per-spell (spell.Name):
-    ['Cure']               = { Body="Bard's Jstcorps" },
-    ['Cure II']            = { Body="Bard's Jstcorps" },
-    ['Cure III']           = { Body="Bard's Jstcorps" },
+    -- Per-spell (spell.Name): Cures layer on MND template above.
+    ['Cure']               = Core.STAT_MND,
+    ['Cure II']            = Core.STAT_MND,
+    ['Cure III']           = Core.STAT_MND,
     ['Utsusemi: Ichi']     = { Head="Walahra Turban" },
     ['Utsusemi: Ni']       = { Head="Walahra Turban" },
 

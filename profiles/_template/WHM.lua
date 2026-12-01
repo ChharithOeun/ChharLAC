@@ -42,17 +42,36 @@ sets.TP = sets.Idle;
 sets.Precast = {
     FastCast = { Ear1="Loquac. Earring", Body="Dalmatica", Legs="Nashira Seraweels" },
 };
+-- Midcast: layer Core stat templates (MND/INT/CHR) with per-spell polish.
+-- Phoenix magic.lua: MND drives Cure power, INT drives nuke dmg, Healing
+-- Magic skill drives both Cure power and Esuna/Erase success.
 sets.Midcast = {
-    Cure       = { Head="Walahra Turban", Neck="Phalaina Locket", Ear1="Loquac. Earring", Ear2="Moldavite Earring",
-                   Body="Alb Cornette", Hands="Summoner's Bracers", Ring1="Ether Ring", Ring2="Star Ring",
-                   Back="Nexus Cape", Waist="Cleric's Belt", Legs="Cleric's Pantaloons", Feet="Herald's Gaiters" },
-    CureII     = nil,  -- fallback to Cure
-    Enhancing  = { Head="Nashira Turban", Neck="Colossus's Torque", Body="Nashira Manteel", Hands="Nashira Gages" },
-    Enfeebling = { Head="Nashira Turban", Neck="Uggalepih Pendant", Body="Nashira Manteel", Hands="Nashira Gages", Feet="Summoner's Pigaches" },
-    Elemental  = { Head="Walahra Turban", Neck="Uggalepih Pendant", Body="Igqira Weskit", Hands="Summoner's Bracers", Ring1="Star Ring", Feet="Summoner's Pigaches" },
-    Divine     = { Head="Nashira Turban", Neck="Uggalepih Pendant", Body="Nashira Manteel" },
+    -- Cures: MND + Cure Potency stack.  Loquac Ear1 kept for FastCast tail.
+    Cure       = Core.layer(Core.STAT_MND, { Ear1="Loquac. Earring" }),
+    -- Healing-skill overlay (applied by resolveMidcast for any Healing Magic
+    -- including Esuna/Erase).  Same base as Cure for simplicity.
+    ['Healing Magic'] = Core.STAT_MND,
+
+    -- Enhancing: Enh skill + duration; Cleric's Belt + Nashira buffs song dur.
+    ['Enhancing Magic'] = { Head="Nashira Turban", Neck="Colossus's Torque",
+                            Body="Nashira Manteel", Hands="Nashira Gages",
+                            Waist="Cleric's Belt" },
+
+    -- Enfeebling: MACC first, then INT for landing stones etc.
+    ['Enfeebling Magic'] = Core.layer(Core.STAT_INT, {
+        Head="Nashira Turban", Neck="Uggalepih Pendant",
+        Body="Nashira Manteel", Hands="Nashira Gages",
+    }),
+
+    -- Elemental (Banish-shaped DD): INT/MATT template.
+    ['Elemental Magic'] = Core.STAT_INT,
+
+    -- Divine Magic: Banish/Holy -- MND drives damage per Phoenix.
+    ['Divine Magic'] = Core.layer(Core.STAT_MND, {
+        Neck="Uggalepih Pendant",   -- MACC trumps MND on resist floors
+    }),
+
     Utsusemi   = { Head="Walahra Turban" },
-    Healing    = { Ring1="Ether Ring" },
 };
 
 sets.WS = { Default = { Head="Walahra Turban", Body="Nashira Manteel", Hands="Summoner's Bracers" } };
@@ -89,12 +108,14 @@ end
 profile.HandlePrecast = function() gFunc.EquipSet(sets.Precast.FastCast); end
 profile.HandleMidcast = function()
     local sp = gData.GetAction();
-    if (sp.Name:contains('Cure') or sp.Name:contains('Cura')) then gFunc.EquipSet(sets.Midcast.Cure);
-    elseif (sp.Skill == 'Enhancing Magic') then gFunc.EquipSet(sets.Midcast.Enhancing);
-    elseif (sp.Skill == 'Enfeebling Magic') then gFunc.EquipSet(sets.Midcast.Enfeebling);
-    elseif (sp.Skill == 'Elemental Magic') then gFunc.EquipSet(sets.Midcast.Elemental);
-    elseif (sp.Skill == 'Divine Magic') then gFunc.EquipSet(sets.Midcast.Divine);
-    elseif (sp.Name:contains('Utsusemi')) then gFunc.EquipSet(sets.Midcast.Utsusemi); end
+    -- Cures first (name match wins over skill since all Cures are Healing).
+    if (sp.Name:contains('Cure') or sp.Name:contains('Cura')) then
+        gFunc.EquipSet(sets.Midcast.Cure);
+    elseif (sp.Skill and sets.Midcast[sp.Skill]) then
+        gFunc.EquipSet(sets.Midcast[sp.Skill]);          -- 'Enhancing Magic' / 'Elemental Magic' / etc.
+    elseif (sp.Name:contains('Utsusemi')) then
+        gFunc.EquipSet(sets.Midcast.Utsusemi);
+    end
 end
 profile.HandleCommand = function(args)
     if (#args<1) then return; end
