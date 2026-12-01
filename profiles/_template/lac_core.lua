@@ -51,7 +51,7 @@ Core.modeCycles = {
     IdleMode        = { 'Field','Town','DT','Refresh' },
     WeaponskillMode = { 'Normal','Acc','Mod' },
     HybridMode      = { 'Normal','PDT','Reraise' },
-    CastingMode     = { 'Normal','Resistant','MB' },
+    CastingMode     = { 'Normal','Resistant','MB','SIRD' },
     PetMode         = { 'Normal','Acc','Att','MDT' },
 };
 
@@ -140,8 +140,14 @@ function Core.resolveMidcast(sets, spell)
     if (sets.Midcast.Default)                     then table.insert(layers, sets.Midcast.Default); end
     if (spell and sets.Midcast[spell.Skill])      then table.insert(layers, sets.Midcast[spell.Skill]); end
     if (spell and sets.Midcast[spell.Name])       then table.insert(layers, sets.Midcast[spell.Name]); end
-    if (Core.state.CastingMode ~= 'Normal'
-        and sets.Midcast[Core.state.CastingMode]) then table.insert(layers, sets.Midcast[Core.state.CastingMode]); end
+    if (Core.state.CastingMode ~= 'Normal') then
+        -- Mode-named overlay; fall back to Core.MIDCAST_<mode> when the
+        -- job hasn't defined its own.  Makes /lac mode casting SIRD work
+        -- on every mage without per-job gear maintenance.
+        local modeOverlay = sets.Midcast[Core.state.CastingMode]
+            or Core['MIDCAST_' .. Core.state.CastingMode];
+        if (modeOverlay) then table.insert(layers, modeOverlay); end
+    end
     return Core.layer(table.unpack(layers));
 end
 
@@ -1096,6 +1102,34 @@ Core.STAT_INT = {
 --   Corsette +1       (lvl 25)  CHR+5
 --   Bard's Cannions   (lvl 54 BRD AF) Precast song+5
 --   Bard's Slippers   (lvl 50 BRD AF) Nightingale/Troubadour +recast reduction
+-- +SIRD / Fast Cast / PDT overlay (Spell Interruption Rate Down).
+-- Era-75 has limited pure SIR gear, so the strategy is layered:
+--   1. Cut cast time via FastCast (Walahra, Loquac, Dusk set)
+--   2. Cut damage taken via PDT (Mekira-oi, Dark Ring, Shadow Mantle)
+-- Both compound to reduce the server-side interruption roll.
+--   Walahra Turban      (lvl 72)  Haste+4% Fast Cast
+--   Loquac. Earring     (lvl 50)  FC+2
+--   Mekira-oi           (lvl 73 ENM)  DEF+50 PDT-15% -- biggest single piece
+--   Dusk Gloves +1      (lvl 73)  Haste+2% FC+2
+--   Dark Ring           (lvl 75 HNM)  PDT variable + SIR-5
+--   Shadow Mantle       (lvl 55)  "Shadow" effect (occ. null phys. damage)
+--   Byakko's Haidate    (lvl 72)  Haste+5
+--   Dusk Ledelsens      (lvl 73)  Haste+2 FC+2
+--   Rajas Ring          (lvl 72)  + stats fallback
+-- Used via /lac mode casting SIRD -- Core.resolveMidcast auto-layers
+-- this on every spell while that mode is active.
+Core.MIDCAST_SIRD = {
+    Head  = "Walahra Turban",
+    Ear1  = "Loquac. Earring",
+    Body  = "Mekira-oi",
+    Hands = "Dusk Gloves +1",
+    Ring1 = "Dark Ring",
+    Back  = "Shadow Mantle",
+    Waist = "Swift Belt",
+    Legs  = "Byakko's Haidate",
+    Feet  = "Dusk Ledelsens",
+};
+
 Core.STAT_CHR = {
     Head  = "Bard's Roundlet",       -- Singing+5
     Neck  = "Chanter's Torque",      -- Singing+4
