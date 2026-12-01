@@ -231,7 +231,16 @@ function Core.resolveWS(sets, wsName)
     if (wsName and Core.wsIsHybrid(wsName)) then
         table.insert(layers, 2, Core.STAT_INT or {});
     end
-    return Core.layer(table.unpack(layers));
+    local merged = Core.layer(table.unpack(layers));
+    -- Element overlay for hybrid-magic WSes and ranged-magic WSes
+    -- (Leaden Salute/Wildfire).  Phoenix doMagicWeaponskill calls
+    -- addBonusesAbility -> calculateDayAndWeather on the ele field, so
+    -- the obi applies to the magic portion exactly like on a spell.
+    local wsElem = Core._WS_ELEMENT and Core._WS_ELEMENT[wsName];
+    if (wsElem and Core.elementMatchesEnv(wsElem)) then
+        merged = Core.layer(merged, Core.elementOverlay(wsElem));
+    end
+    return merged;
 end
 
 -- ---------------------------------------------------------------------------
@@ -590,6 +599,44 @@ Core._WS_MULTIHIT = {
     ["Coronach"]=true,  -- 3-hit
 };
 function Core.wsIsMultiHit(wsName) return Core._WS_MULTIHIT[wsName] == true; end
+
+-- Element each hybrid/magic WS uses -- fuels the day/weather obi overlay
+-- in Core.resolveWS.  Only entries that have an elemental damage portion.
+-- Pure physical WSes don't need an entry.
+Core._WS_ELEMENT = {
+    -- Katana hybrid
+    ["Blade: Hi"]      = 'Dark',
+    ["Blade: Chi"]     = 'Earth',    -- Earth-element magic portion
+    -- Sword hybrid
+    ["Shining Blade"]  = 'Light',
+    ["Seraph Blade"]   = 'Light',
+    ["Seraph Strike"]  = 'Light',
+    -- Dagger hybrid
+    ["Cyclone"]        = 'Wind',
+    ["Energy Steal"]   = 'Dark',
+    ["Energy Drain"]   = 'Dark',
+    -- Staff magic WSes
+    ["Starburst"]      = 'Light',
+    ["Sunburst"]       = 'Light',
+    ["Full Swing"]     = 'Dark',
+    ["Shell Crusher"]  = 'Earth',
+    ["Spirit Taker"]   = 'Dark',
+    -- Club magic
+    ["Hexa Strike"]    = 'Light',
+    ["Black Halo"]     = 'Dark',
+    -- Polearm magic
+    ["Raiden Thrust"]  = 'Lightning',
+    -- Great Katana elemental tachis
+    ["Tachi: Kagero"]  = 'Fire',
+    ["Tachi: Jinpu"]   = 'Wind',
+    ["Tachi: Koki"]    = 'Light',
+    -- Scythe dark
+    ["Nightmare Scythe"] = 'Dark',
+    ["Shadow of Death"]  = 'Dark',
+    -- Marksmanship magic
+    ["Leaden Salute"]  = 'Dark',
+    ["Wildfire"]       = 'Fire',
+};
 
 -- ---------------------------------------------------------------------------
 -- Resolver cache (perf)
@@ -1031,7 +1078,9 @@ Core.STAT_INT = {
     Ring1 = "Snow Ring",
     Ring2 = "Icesoul Ring",
     Back  = "Smilodon Mantle",
-    Waist = "Elemental Obi",         -- auto-swap to day/weather belt is a later polish
+    -- Waist deliberately omitted -- Core.resolveMidcast auto-overlays the
+    -- element-specific obi (Karin/Hyorin/etc.) when day OR weather matches.
+    -- Off-day the waist slot keeps whatever idle resolved to (Sacro Cord etc.).
     Legs  = "Hashishin Tayt",
     Feet  = "Mahatma Houseaux",
 };
@@ -1201,5 +1250,92 @@ Core.WS_MND = Core.STAT_MND;
 -- +CHR WS overlay.  Shadowstitch is the main CHR-weighted WS; BRD WSes
 -- (Death Blossom, etc.) don't scale CHR.  Reuse midcast CHR template.
 Core.WS_CHR = Core.STAT_CHR;
+
+-- ===========================================================================
+-- Environmental / weather-aware overlays (era-75, 2026-12-01).
+-- Phoenix magic.lua: xi.spells.damage.calculateDayAndWeather multiplies
+-- the dmg by ~1.10 on element-matched DAY, ~1.10 on element-matched WEATHER,
+-- ~1.25 on double weather (Firestorm II etc).  Opposing day/weather flips
+-- the sign.  Cure benefits too (Light day / Clear weather).
+--
+-- The BIG gear wins on a matched day/weather:
+--   Elemental Obis (Karin/Hyorin/etc) -- +10 MAB and Cure Potency when
+--     the day or weather matches the element.  Only active in the window.
+--   Element staves -- +15% dmg of their element (BLM already swaps Main).
+--   Zodiac Ring -- static MACC+5 (doesn't need day/weather, but fits here).
+--
+-- Core.elementOverlay(elem) returns the overlay to layer.  Core.resolveMidcast
+-- auto-applies it when the spell's element matches day or weather.
+-- ===========================================================================
+
+Core._ELEMENTAL_OBI = {
+    Fire      = "Karin Obi",
+    Ice       = "Hyorin Obi",
+    Wind      = "Furin Obi",
+    Earth     = "Dorin Obi",
+    Lightning = "Rairin Obi",
+    Water     = "Suirin Obi",
+    Light     = "Korin Obi",
+    Dark      = "Anrin Obi",
+};
+
+Core._ELEMENTAL_STAFF = {
+    Fire      = "Fire Staff",
+    Ice       = "Ice Staff",
+    Wind      = "Wind Staff",
+    Earth     = "Earth Staff",
+    Lightning = "Thunder Staff",
+    Water     = "Water Staff",
+    Light     = "Light Staff",
+    Dark      = "Dark Staff",
+};
+
+function Core.elementalObi(elem)   return elem and Core._ELEMENTAL_OBI[elem];   end
+function Core.elementalStaff(elem) return elem and Core._ELEMENTAL_STAFF[elem]; end
+
+-- Returns true if the day OR weather currently matches the given element.
+-- Jobs can use this directly if they want to gate a bigger overlay than
+-- just the obi.
+function Core.elementMatchesEnv(elem)
+    if (not elem) then return false; end
+    return Core.dayElement() == elem or Core.weatherElement() == elem;
+end
+
+-- Overlay table for a given element, pre-filled with the obi.  Jobs can
+-- extend with { Main = Core.elementalStaff(elem) } etc. per job.
+function Core.elementOverlay(elem)
+    if (not elem) then return {}; end
+    local out = {};
+    local obi = Core.elementalObi(elem);
+    if (obi) then out.Waist = obi; end
+    return out;
+end
+
+-- ---------------------------------------------------------------------------
+-- Enhance Core.resolveMidcast with automatic element-day/weather overlay.
+-- Wrapped around the original resolveMidcast so it stays additive.
+-- ---------------------------------------------------------------------------
+local _origResolveMidcast = Core.resolveMidcast;
+Core.resolveMidcast = function(sets, spell)
+    local set = _origResolveMidcast(sets, spell);
+    if (not spell) then return set; end
+    local elem = spell.Element;
+    -- For Cure/Cura/Curaga/etc. Phoenix magic.lua uses the spell's element
+    -- in calculateDayAndWeather.  Divine/Healing spells read as 'Light' on
+    -- Phoenix, but LAC sometimes exposes nil -- infer Light for Cure names.
+    if ((not elem or elem == '') and spell.Name) then
+        local n = spell.Name;
+        if (n:find('Cure') or n:find('Cura') or n:find('Banish') or n:find('Holy')) then
+            elem = 'Light';
+        elseif (n:find('Drain') or n:find('Aspir') or n:find('Absorb') or n:find('Bio')) then
+            elem = 'Dark';
+        end
+    end
+    -- Only overlay when day OR weather matches -- otherwise obi is dead.
+    if (elem and Core.elementMatchesEnv(elem)) then
+        set = Core.layer(set, Core.elementOverlay(elem));
+    end
+    return set;
+end
 
 return Core;
