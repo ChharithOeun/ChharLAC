@@ -1018,39 +1018,79 @@ local function _slotItem(slotIdx)
     return { Id = item.Id, Count = item.Count or 0, Name = name };
 end
 
--- Returns the "consumable" projectile for /ra and which slot it lives in.
--- Priority:
---   1. Ammo slot (bow/gun/crossbow case): any item there is the consumable
---   2. Range slot with Count > 1 (shuriken, chakram stacks, pebbles):
---      a stack = consumable per throw.
--- Count == 1 in Range = a returning throwing weapon (Boomerang, Discus,
--- Cutter, Angelstone etc.) -- NOT a consumable, so we don't try to refresh
--- it.  LAC silently keeps firing /ra on those and the item never empties.
--- Returns (item_table, slot_name) or (nil, nil).
-function Core.currentAmmo()
-    local ammo = _slotItem(SLOT_AMMO);
-    if (ammo) then return ammo, 'Ammo'; end
-    local range = _slotItem(SLOT_RANGE);
-    if (range and range.Count and range.Count > 1) then
-        return range, 'Range';
-    end
-    return nil, nil;
+-- Resource-manager helper: fetch item properties by id.  Returns the
+-- {Skill, StackSize, Flags, ...} struct or nil.  Cached locally to avoid
+-- hammering the resource manager each tick.
+local _itemCache = {};
+local function _itemRes(id)
+    if (not id or id == 0) then return nil; end
+    if (_itemCache[id] ~= nil) then return _itemCache[id] or nil; end
+    local okR, res = pcall(function() return AshitaCore:GetResourceManager(); end);
+    if (not okR or not res) then return nil; end
+    local okI, item = pcall(function() return res:GetItemById(id); end);
+    if (not okI or not item) then _itemCache[id] = false; return nil; end
+    _itemCache[id] = item;
+    return item;
 end
 
--- Returns true if the equipped ranged weapon is a non-consumable returning
--- throwing weapon (Boomerang / Discus / Angelstone / Cutter / Chakram-1).
--- Phoenix item Skill: 25=Archery (Bow), 26=Marksmanship (Gun/Crossbow),
--- 27=Throwing.  A bow with no ammo is NOT a returning thrower -- it just
--- lacks ammo.  Only Skill==27 with Count==1 qualifies.
+-- Phoenix item Skill constants.  25=Archery, 26=Marksmanship, 27=Throwing.
+local SKILL_ARCHERY      = 25;
+local SKILL_MARKSMANSHIP = 26;
+local SKILL_THROWING     = 27;
+
+-- Is this a weapon that USES ammo (Bow / Gun / Crossbow)?
+local function _needsAmmo(itemId)
+    local r = _itemRes(itemId);
+    if (not r) then return false; end
+    return r.Skill == SKILL_ARCHERY or r.Skill == SKILL_MARKSMANSHIP;
+end
+
+-- Is this a Throwing-skill weapon?
+local function _isThrowingWeapon(itemId)
+    local r = _itemRes(itemId);
+    return r and r.Skill == SKILL_THROWING;
+end
+
+-- Is the equipped Ammo-slot item actually ammunition, or is it a grip
+-- (Pole Grip / Sword Strap etc.)?  Phoenix grips have StackSize 1; real
+-- ammo stacks to 12-99.  Fire Bomblet and single-shot ammo are edge
+-- cases but universally stack, so StackSize > 1 is a reliable filter.
+local function _isGrip(itemId)
+    local r = _itemRes(itemId);
+    if (not r) then return false; end
+    return (r.StackSize or 1) <= 1;
+end
+
+-- Returns (projectile_item, slot_name) for the current loadout.
+-- Weapon-type-first logic:
+--   Range has Bow/Gun/Crossbow -> look in Ammo slot (ignore grips)
+--   Range has Throwing + Count>1 (shuriken, chakram stack) -> use Range
+--   Range has Throwing + Count=1 (boomerang) -> nil (handled by fast path)
+--   Range empty or not a weapon (BRD instrument etc.) -> nil
+function Core.currentAmmo()
+    local range = _slotItem(SLOT_RANGE);
+    if (not range) then return nil, nil; end
+    if (_needsAmmo(range.Id)) then
+        local ammo = _slotItem(SLOT_AMMO);
+        if (ammo and not _isGrip(ammo.Id)) then
+            return ammo, 'Ammo';
+        end
+        return nil, nil;
+    end
+    if (_isThrowingWeapon(range.Id)) then
+        if ((range.Count or 1) > 1) then return range, 'Range'; end
+        return nil, nil;    -- returning throw -- caller uses fast path
+    end
+    return nil, nil;        -- Range holds a non-ranged weapon (instrument etc.)
+end
+
+-- Returns true if Range slot holds a returning throwing weapon
+-- (Boomerang / Discus / Angelstone / Cutter / Chakram-1).
 function Core.isReturningThrower()
     local range = _slotItem(SLOT_RANGE);
     if (not range) then return false; end
-    if ((range.Count or 1) ~= 1) then return false; end     -- stack = consumable
-    local okR, res = pcall(function() return AshitaCore:GetResourceManager(); end);
-    if (not okR or not res) then return false; end
-    local okI, resItem = pcall(function() return res:GetItemById(range.Id); end);
-    if (not okI or not resItem) then return false; end
-    return (resItem.Skill == 27);
+    if ((range.Count or 1) ~= 1) then return false; end
+    return _isThrowingWeapon(range.Id);
 end
 
 -- Count stacks of a given item ID across inventory + wardrobes.  Returns
