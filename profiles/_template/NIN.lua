@@ -32,7 +32,12 @@ sets.Idle = {
     Head="Walahra Turban", Neck="Peacock Amulet", Ear1="Suppanomimi", Ear2="Ethereal Earring",
     Body="Hachiya Chainmail", Hands="Ninja Tekko", Ring1="Sniper's Ring", Ring2="Sniper's Ring",
     Back="Amemet Mantle +1", Waist="Warwolf Belt", Legs="Byakko's Haidate", Feet="Ninja Kyahan",
-    Main="Kikoku", Sub="Bloody Bolts", Ammo="Fire Bomblet",
+    -- Sub="Bloody Bolts" was a bug -- bolts aren't a sub-weapon.  Leaving
+    -- Sub unset so LAC doesn't try (user may sub their own dagger/shield).
+    -- Ammo="Fire Bomblet" gives +fire additional effect during melee.
+    -- When /lac fwd rng is active, Core.resolveIdle swaps Ammo to the
+    -- captured arrow/bullet to prevent clobber-every-tick on auto-range.
+    Main="Kikoku", Ammo="Fire Bomblet",
 };
 sets.Movement = { Feet="Rutter Sabatons" };
 sets.TP = {
