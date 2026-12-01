@@ -493,6 +493,7 @@ end
 profile.HandleEngaged = function()
     gFunc.EquipSet(sets.TP);
     Sub.tick(true);
+    Core.tick();   -- trainer + auto-ranged
 end
 
 profile.HandlePreshot = function()

@@ -109,13 +109,13 @@ profile.HandleDefault = function()
     if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'mp'); end
     autoTick();
     Sub.tick(true);
-    Core.trainTick();
+    Core.tick();   -- trainer + auto-ranged
 end
 profile.HandleEngaged = function()
     gFunc.EquipSet(sets.TP);
     autoTick();
     Sub.tick(true);
-    Core.trainTick();
+    Core.tick();   -- trainer + auto-ranged
 end
 profile.HandleWeaponskill = function() gFunc.EquipSet(Core.resolveWS(sets, ws)); end
 profile.HandleAbility = function()

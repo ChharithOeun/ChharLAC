@@ -59,6 +59,7 @@ profile.OnUnload = function() Sub.echo("[Chharizard DRK] unloaded."); end
 profile.HandleDefault = function()
     gFunc.EquipSet(Core.resolveIdle(sets, 'mp'));  -- Idle+Movement+Resting in one swap
     Sub.tick(true);
+    Core.tick();   -- trainer + auto-ranged
 end
 profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); end
 profile.HandleWeaponskill = function()

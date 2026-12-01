@@ -140,15 +140,50 @@ function Core.resolveMidcast(sets, spell)
     if (sets.Midcast.Default)                     then table.insert(layers, sets.Midcast.Default); end
     if (spell and sets.Midcast[spell.Skill])      then table.insert(layers, sets.Midcast[spell.Skill]); end
     if (spell and sets.Midcast[spell.Name])       then table.insert(layers, sets.Midcast[spell.Name]); end
-    if (Core.state.CastingMode ~= 'Normal') then
+
+    -- Auto-SIRD: if the user hasn't manually forced a CastingMode AND
+    -- autoSird is enabled AND the player is in a combat state (Engaged,
+    -- or lost HP recently), overlay the SIRD set.  This happens on every
+    -- spell during combat with no macro needed.
+    local mode = Core.state.CastingMode;
+    if (mode == 'Normal' and Core.autoSird and Core.shouldAutoSird()) then
+        mode = 'SIRD';
+    end
+
+    if (mode ~= 'Normal') then
         -- Mode-named overlay; fall back to Core.MIDCAST_<mode> when the
-        -- job hasn't defined its own.  Makes /lac mode casting SIRD work
-        -- on every mage without per-job gear maintenance.
-        local modeOverlay = sets.Midcast[Core.state.CastingMode]
-            or Core['MIDCAST_' .. Core.state.CastingMode];
+        -- job hasn't defined its own.  Makes CastingMode SIRD work on
+        -- every mage without per-job gear maintenance.
+        local modeOverlay = sets.Midcast[mode] or Core['MIDCAST_' .. mode];
         if (modeOverlay) then table.insert(layers, modeOverlay); end
     end
     return Core.layer(table.unpack(layers));
+end
+
+-- ---------------------------------------------------------------------------
+-- Auto-SIRD trigger (defaults ON).  Any ONE of:
+--   * player.Status == 'Engaged'              (you're in melee)
+--   * HPP < 95                                (you took damage recently)
+--   * a mob within render-range has your idx as its target
+--     (handled when the entity API is cheap; skipped if slow)
+-- The explicit /lac mode casting <mode> always wins -- this only kicks in
+-- when CastingMode is 'Normal'.  Toggle with /lac fwd autosird on|off.
+-- ---------------------------------------------------------------------------
+Core.autoSird = true;
+
+function Core.shouldAutoSird()
+    local okP, ply = pcall(function() return gData.GetPlayer(); end);
+    if (okP and ply) then
+        if (tostring(ply.Status or '') == 'Engaged') then return true; end
+    end
+    local okQ, pt = pcall(function()
+        return AshitaCore:GetMemoryManager():GetParty();
+    end);
+    if (okQ and pt) then
+        local okH, hpp = pcall(function() return pt:GetMemberHPPercent(0); end);
+        if (okH and hpp and hpp < 95) then return true; end
+    end
+    return false;
 end
 
 -- ---------------------------------------------------------------------------
@@ -822,6 +857,14 @@ local _nextTrainAt   = 0;
 -- does prints to chat so we can see throttle, rest-cycle, and cast events.
 Core.trainDebug = false;
 
+-- Per-frame entry.  Combines trainer + auto-ranged + any future per-tick
+-- work.  Jobs call Core.tick() in HandleDefault / HandleEngaged.  Legacy
+-- Core.trainTick() still works as an alias so older jobs keep ticking.
+function Core.tick()
+    Core.trainTick();
+    Core.rangeTick();
+end
+
 function Core.trainTick()
     if (not Core.training) then return; end
     if (not Core.trainer)  then
@@ -933,11 +976,160 @@ local function handleTrainCmd(args)
     return true;
 end
 
--- Splice into Core.handleCommand: run the training handler first so the
--- hidden command intercepts before Sub.
+-- ===========================================================================
+-- Auto-ranged (2026-12-01).
+-- Spams /ra <t> at a human-reasonable cadence and auto-re-equips the same
+-- ammo type when the equipped slot empties.  Toggle via /lac fwd rng.
+-- Hidden from help like the trainer.
+--
+-- Throttle: 5s between shots.  Covers bows (~7-9s delay) and guns (~8-10s)
+-- with buffer, won't cause queue stacking.  Slower than theoretical max but
+-- gives server-side delay a chance to clear.
+-- ===========================================================================
+Core.rangeShoot      = false;
+Core._nextRangeAt    = 0;
+Core._lastAmmoId     = nil;   -- cached on enable; used for refresh lookup
+Core._lastAmmoName   = nil;
+local RANGE_INTERVAL = 5.0;
+local SLOT_AMMO      = 3;
+
+-- Introspect what's currently in the Ammo slot.  Returns {Id=, Name=, Count=}
+-- or nil.  Resolves the resource name via the resource manager so refresh
+-- can find it anywhere in inventory later.
+function Core.currentAmmo()
+    local okI, inv = pcall(function()
+        return AshitaCore:GetMemoryManager():GetInventory();
+    end);
+    if (not okI or not inv) then return nil; end
+    local okE, eq = pcall(function() return inv:GetEquippedItem(SLOT_AMMO); end);
+    if (not okE or not eq or (eq.Index or 0) == 0) then return nil; end
+    local okC, item = pcall(function()
+        return inv:GetContainerItem(eq.Slot or 0, eq.Index);
+    end);
+    if (not okC or not item or (item.Id or 0) == 0) then return nil; end
+    local name = nil;
+    local okR, res = pcall(function() return AshitaCore:GetResourceManager(); end);
+    if (okR and res) then
+        local okN, resItem = pcall(function() return res:GetItemById(item.Id); end);
+        if (okN and resItem and resItem.Name and resItem.Name[1]) then
+            name = resItem.Name[1]:gsub('%z.*$', '');
+        end
+    end
+    return { Id = item.Id, Count = item.Count or 0, Name = name };
+end
+
+-- Count stacks of a given item ID across inventory + wardrobes.  Returns
+-- the first (container, index) that has stock.  Nil when exhausted.
+local function _findAmmoStack(id)
+    if (not id or id == 0) then return nil; end
+    local okI, inv = pcall(function()
+        return AshitaCore:GetMemoryManager():GetInventory();
+    end);
+    if (not okI or not inv) then return nil; end
+    -- Inventory first (0), then satchel/sack/case, then wardrobes 1-5.
+    for _, c in ipairs({0, 5, 6, 7, 8, 9, 10, 11, 12}) do
+        local okS, size = pcall(inv.GetContainerSize, inv, c);
+        if (okS and size and size > 0) then
+            for i = 1, size do
+                local okX, it = pcall(inv.GetContainerItem, inv, c, i);
+                if (okX and it and it.Id == id and (it.Count or 0) > 0) then
+                    return c, i;
+                end
+            end
+        end
+    end
+    return nil;
+end
+
+function Core.rangeTick()
+    if (not Core.rangeShoot) then return; end
+    local now = os.clock();
+    if (now < Core._nextRangeAt) then return; end
+    -- Ammo check: if slot empty, try to re-equip the same ID we had.
+    local cur = Core.currentAmmo();
+    if (not cur) then
+        if (Core._lastAmmoId) then
+            local c, i = _findAmmoStack(Core._lastAmmoId);
+            if (c and Core._lastAmmoName) then
+                -- Issue a gear-equip for the stored ammo.  LAC exposes
+                -- gFunc.Equip(slot, name); fall back to ForceEquipSet.
+                local ok = pcall(function()
+                    gFunc.EquipSet({ Ammo = Core._lastAmmoName });
+                end);
+                if (ok) then Core._nextRangeAt = now + 1.0; return; end
+            end
+            -- Nothing left; stop silently so no chat spam.
+            Core.rangeShoot = false;
+            return;
+        else
+            -- Never saw an ammo id -- bail silently.
+            Core.rangeShoot = false;
+            return;
+        end
+    else
+        -- Remember what we're shooting so refresh works later.
+        Core._lastAmmoId   = cur.Id;
+        Core._lastAmmoName = cur.Name;
+    end
+    -- Mob target gate.
+    if (not Core.hasValidMobTarget()) then return; end
+    Core._nextRangeAt = now + RANGE_INTERVAL;
+    Core.auto('/ra <t>');
+end
+
+-- /lac fwd rng on|off|toggle|status  (silent)
+local function handleRangeCmd(args)
+    if (#args < 1 or (args[1] or ''):lower() ~= 'rng') then return false; end
+    local arg = (args[2] or 'toggle'):lower();
+    if (arg == 'on') then
+        Core.rangeShoot = true; Core._nextRangeAt = 0;
+        -- Snapshot current ammo for refresh fallback.
+        local cur = Core.currentAmmo();
+        if (cur) then Core._lastAmmoId = cur.Id; Core._lastAmmoName = cur.Name; end
+    elseif (arg == 'off') then
+        Core.rangeShoot = false;
+    elseif (arg == 'toggle' or arg == 't') then
+        Core.rangeShoot = not Core.rangeShoot;
+        Core._nextRangeAt = 0;
+        if (Core.rangeShoot) then
+            local cur = Core.currentAmmo();
+            if (cur) then Core._lastAmmoId = cur.Id; Core._lastAmmoName = cur.Name; end
+        end
+    elseif (arg == 'status' or arg == '?') then
+        Core.echo('rng=%s  ammo=%s(%s)  next in %.1fs',
+            tostring(Core.rangeShoot),
+            tostring(Core._lastAmmoName),
+            tostring(Core._lastAmmoId),
+            math.max(0, Core._nextRangeAt - os.clock()));
+    end
+    return true;
+end
+
+-- /lac fwd autosird on|off|status  (silent toggle -- same macro ergonomics
+-- as /lac fwd train toggle).  Lets the user disable auto-SIRD without
+-- editing the file.
+local function handleAutoSirdCmd(args)
+    if (#args < 1 or (args[1] or ''):lower() ~= 'autosird') then return false; end
+    local arg = (args[2] or 'toggle'):lower();
+    if (arg == 'on') then
+        Core.autoSird = true;
+    elseif (arg == 'off') then
+        Core.autoSird = false;
+    elseif (arg == 'toggle' or arg == 't') then
+        Core.autoSird = not Core.autoSird;
+    elseif (arg == 'status' or arg == '?') then
+        Core.echo('autoSird=%s  (triggers when Engaged OR HPP<95)',
+            tostring(Core.autoSird));
+    end
+    return true;
+end
+
+-- Splice into Core.handleCommand: run hidden handlers before Sub/base.
 local _origHandle = Core.handleCommand;
 Core.handleCommand = function(args)
-    if (handleTrainCmd(args)) then return true; end
+    if (handleTrainCmd(args))    then return true; end
+    if (handleAutoSirdCmd(args)) then return true; end
+    if (handleRangeCmd(args))    then return true; end
     return _origHandle(args);
 end
 

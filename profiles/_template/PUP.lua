@@ -513,6 +513,7 @@ profile.HandleDefault = function()
     if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'hp'); end
     if (profile._autoTick) then profile._autoTick(); end
     Sub.tick(true);
+    Core.tick();   -- trainer + auto-ranged
 end
 
 profile.HandleEngaged = function()

@@ -280,6 +280,7 @@ profile.HandleDefault = function()
     gFunc.EquipSet(Core.resolveIdle(sets, 'mp'));  -- Idle+Movement+Resting in one swap
     if (profile._autoTick) then profile._autoTick(); end
     Sub.tick(true);
+    Core.tick();   -- trainer + auto-ranged
 end
 
 profile.HandleEngaged = function()
