@@ -210,13 +210,18 @@ function Core.resolveIdle(sets, restMode)
     end
     -- Resting overlay: job-defined sets.Resting wins; otherwise fall back
     -- to Core.REST_MP or Core.REST_HP template per the restMode hint.
-    -- Doing this here means HandleDefault is a single gFunc.EquipSet call,
-    -- which minimizes blink frequency even when NoBlink isn't loaded.
     if (okP and ply and tostring(ply.Status or '') == 'Resting') then
         local overlay = sets.Resting
             or (restMode == 'mp' and Core.REST_MP)
             or Core.REST_HP;
         if (overlay) then set = Core.layer(set, overlay); end
+    end
+    -- Auto-ranged protection: when rng-spam is on, jobs that set a melee
+    -- Ammo (Fire Bomblet / proc items) would otherwise clobber our arrows/
+    -- bullets every idle tick.  If we captured a projectile on toggle,
+    -- force-overlay it so Core.resolveIdle stops fighting the auto-range.
+    if (Core.rangeShoot and Core._lastAmmoName and Core._lastAmmoSlot) then
+        set[Core._lastAmmoSlot] = Core._lastAmmoName;
     end
     return set;
 end
@@ -1045,6 +1050,23 @@ local function _needsAmmo(itemId)
     return r.Skill == SKILL_ARCHERY or r.Skill == SKILL_MARKSMANSHIP;
 end
 
+-- Does this Ammo-slot item LOOK like the right projectile for the given
+-- Range-weapon skill?  Name-based heuristic (era-75 ammo naming is
+-- consistent).  Catches the Fire Bomblet / Rune Chaser / proc-ammo case
+-- where Ammo slot has an item but it isn't a projectile.
+local function _ammoMatchesWeapon(ammoName, weaponSkill)
+    if (not ammoName) then return false; end
+    local n = ammoName:lower();
+    if (weaponSkill == SKILL_ARCHERY) then
+        return n:find('arrow') ~= nil;
+    end
+    if (weaponSkill == SKILL_MARKSMANSHIP) then
+        return n:find('bullet') ~= nil or n:find('bolt') ~= nil
+            or n:find('shell') ~= nil;
+    end
+    return false;
+end
+
 -- Is this a Throwing-skill weapon?
 local function _isThrowingWeapon(itemId)
     local r = _itemRes(itemId);
@@ -1073,7 +1095,12 @@ function Core.currentAmmo()
     if (_needsAmmo(range.Id)) then
         local ammo = _slotItem(SLOT_AMMO);
         if (ammo and not _isGrip(ammo.Id)) then
-            return ammo, 'Ammo';
+            -- Name-match against weapon skill.  Fire Bomblet / Rune Chaser
+            -- stack but are melee proc items, not bow/gun ammo.
+            local weaponSkill = _itemRes(range.Id) and _itemRes(range.Id).Skill;
+            if (_ammoMatchesWeapon(ammo.Name, weaponSkill)) then
+                return ammo, 'Ammo';
+            end
         end
         return nil, nil;
     end
@@ -1082,6 +1109,36 @@ function Core.currentAmmo()
         return nil, nil;    -- returning throw -- caller uses fast path
     end
     return nil, nil;        -- Range holds a non-ranged weapon (instrument etc.)
+end
+
+-- Scan inventory for the first item whose name matches the given weapon's
+-- ammo type (arrows for bow, bullets/bolts for gun/crossbow).  Returns
+-- the Name of the first found, or nil.  Used by /lac fwd rng on so the
+-- user can toggle it without manually equipping arrows first.
+function Core.findCompatibleAmmo(weaponSkill)
+    if (not weaponSkill) then return nil; end
+    local okI, inv = pcall(function()
+        return AshitaCore:GetMemoryManager():GetInventory();
+    end);
+    if (not okI or not inv) then return nil; end
+    for _, c in ipairs({0, 5, 6, 7, 8, 9, 10, 11, 12}) do
+        local okS, size = pcall(inv.GetContainerSize, inv, c);
+        if (okS and size and size > 0) then
+            for i = 1, size do
+                local okX, it = pcall(inv.GetContainerItem, inv, c, i);
+                if (okX and it and (it.Count or 0) > 0 and (it.Id or 0) ~= 0) then
+                    local r = _itemRes(it.Id);
+                    if (r and r.Name and r.Name[1]) then
+                        local name = r.Name[1]:gsub('%z.*$', '');
+                        if (_ammoMatchesWeapon(name, weaponSkill)) then
+                            return name, it.Id;
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return nil;
 end
 
 -- Returns true if Range slot holds a returning throwing weapon
@@ -1171,6 +1228,24 @@ local function handleRangeCmd(args)
             Core._lastAmmoId = cur.Id;
             Core._lastAmmoName = cur.Name;
             Core._lastAmmoSlot = slot;
+            return;
+        end
+        -- Nothing matched -- probably Ammo slot has Fire Bomblet or similar
+        -- melee proc item.  Scan inventory for compatible ammo for the
+        -- currently-equipped Range weapon and auto-equip it.
+        local range = _slotItem(SLOT_RANGE);
+        if (not range) then return; end
+        local wr = _itemRes(range.Id);
+        if (not wr) then return; end
+        if (wr.Skill == SKILL_ARCHERY or wr.Skill == SKILL_MARKSMANSHIP) then
+            local name, id = Core.findCompatibleAmmo(wr.Skill);
+            if (name) then
+                pcall(function() gFunc.EquipSet({ Ammo = name }); end);
+                Core._lastAmmoId   = id;
+                Core._lastAmmoName = name;
+                Core._lastAmmoSlot = 'Ammo';
+                Core.echo('rng: auto-equipped %s for ranged attack', name);
+            end
         end
     end
     if (arg == 'on') then
