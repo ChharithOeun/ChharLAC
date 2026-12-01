@@ -148,9 +148,9 @@ end
 profile.HandleDefault = function()
     gFunc.EquipSet(Core.resolveIdle(sets, 'hp'));  -- Idle+Movement+Resting in one swap
     Sub.tick(true);
-    Core.trainTick();
+    Core.tick();   -- trainer + auto-ranged
 end
-profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); Core.trainTick(); end
+profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); Core.tick(); end  -- trainer + auto-ranged
 profile.HandleWeaponskill = function()
     local ws = gData.GetAction().Name;
     gFunc.EquipSet(Core.resolveWS(sets, ws));

@@ -279,7 +279,7 @@ profile.HandleDefault = function()
     gFunc.EquipSet({ Range = resolveRange() });   -- /PUP -> Animator, else RSH
     if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'mp'); end
     Sub.tick(true);
-    Core.trainTick();                        -- hidden skillup loop
+    Core.tick();   -- trainer + auto-ranged                        -- hidden skillup loop
 end
 
 profile.HandleEngaged = function()
