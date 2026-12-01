@@ -990,18 +990,18 @@ Core.rangeShoot      = false;
 Core._nextRangeAt    = 0;
 Core._lastAmmoId     = nil;   -- cached on enable; used for refresh lookup
 Core._lastAmmoName   = nil;
+Core._lastAmmoSlot   = nil;   -- 'Ammo' or 'Range' -- which slot to refresh into
 local RANGE_INTERVAL = 5.0;
+local SLOT_RANGE     = 2;
 local SLOT_AMMO      = 3;
 
--- Introspect what's currently in the Ammo slot.  Returns {Id=, Name=, Count=}
--- or nil.  Resolves the resource name via the resource manager so refresh
--- can find it anywhere in inventory later.
-function Core.currentAmmo()
+-- Internal: inspect a given equipped slot.  Returns {Id, Count, Name} or nil.
+local function _slotItem(slotIdx)
     local okI, inv = pcall(function()
         return AshitaCore:GetMemoryManager():GetInventory();
     end);
     if (not okI or not inv) then return nil; end
-    local okE, eq = pcall(function() return inv:GetEquippedItem(SLOT_AMMO); end);
+    local okE, eq = pcall(function() return inv:GetEquippedItem(slotIdx); end);
     if (not okE or not eq or (eq.Index or 0) == 0) then return nil; end
     local okC, item = pcall(function()
         return inv:GetContainerItem(eq.Slot or 0, eq.Index);
@@ -1016,6 +1016,41 @@ function Core.currentAmmo()
         end
     end
     return { Id = item.Id, Count = item.Count or 0, Name = name };
+end
+
+-- Returns the "consumable" projectile for /ra and which slot it lives in.
+-- Priority:
+--   1. Ammo slot (bow/gun/crossbow case): any item there is the consumable
+--   2. Range slot with Count > 1 (shuriken, chakram stacks, pebbles):
+--      a stack = consumable per throw.
+-- Count == 1 in Range = a returning throwing weapon (Boomerang, Discus,
+-- Cutter, Angelstone etc.) -- NOT a consumable, so we don't try to refresh
+-- it.  LAC silently keeps firing /ra on those and the item never empties.
+-- Returns (item_table, slot_name) or (nil, nil).
+function Core.currentAmmo()
+    local ammo = _slotItem(SLOT_AMMO);
+    if (ammo) then return ammo, 'Ammo'; end
+    local range = _slotItem(SLOT_RANGE);
+    if (range and range.Count and range.Count > 1) then
+        return range, 'Range';
+    end
+    return nil, nil;
+end
+
+-- Returns true if the equipped ranged weapon is a non-consumable returning
+-- throwing weapon (Boomerang / Discus / Angelstone / Cutter / Chakram-1).
+-- Phoenix item Skill: 25=Archery (Bow), 26=Marksmanship (Gun/Crossbow),
+-- 27=Throwing.  A bow with no ammo is NOT a returning thrower -- it just
+-- lacks ammo.  Only Skill==27 with Count==1 qualifies.
+function Core.isReturningThrower()
+    local range = _slotItem(SLOT_RANGE);
+    if (not range) then return false; end
+    if ((range.Count or 1) ~= 1) then return false; end     -- stack = consumable
+    local okR, res = pcall(function() return AshitaCore:GetResourceManager(); end);
+    if (not okR or not res) then return false; end
+    local okI, resItem = pcall(function() return res:GetItemById(range.Id); end);
+    if (not okI or not resItem) then return false; end
+    return (resItem.Skill == 27);
 end
 
 -- Count stacks of a given item ID across inventory + wardrobes.  Returns
@@ -1045,32 +1080,41 @@ function Core.rangeTick()
     if (not Core.rangeShoot) then return; end
     local now = os.clock();
     if (now < Core._nextRangeAt) then return; end
-    -- Ammo check: if slot empty, try to re-equip the same ID we had.
-    local cur = Core.currentAmmo();
+
+    -- Fast-path: returning throwing weapon (Boomerang/Discus/Angelstone).
+    -- No ammo tracking -- just fire if we have a target.
+    if (Core.isReturningThrower()) then
+        if (not Core.hasValidMobTarget()) then return; end
+        Core._nextRangeAt = now + RANGE_INTERVAL;
+        Core.auto('/ra <t>');
+        return;
+    end
+
+    -- Consumable path: Ammo (arrows/bullets/bolts) OR Range stack (shuriken,
+    -- chakram stacks, pebbles).
+    local cur, slot = Core.currentAmmo();
     if (not cur) then
-        if (Core._lastAmmoId) then
-            local c, i = _findAmmoStack(Core._lastAmmoId);
+        -- Empty -- try to refresh the last known projectile into the
+        -- same slot it used to occupy.
+        if (Core._lastAmmoId and Core._lastAmmoSlot) then
+            local c, _ = _findAmmoStack(Core._lastAmmoId);
             if (c and Core._lastAmmoName) then
-                -- Issue a gear-equip for the stored ammo.  LAC exposes
-                -- gFunc.Equip(slot, name); fall back to ForceEquipSet.
                 local ok = pcall(function()
-                    gFunc.EquipSet({ Ammo = Core._lastAmmoName });
+                    gFunc.EquipSet({ [Core._lastAmmoSlot] = Core._lastAmmoName });
                 end);
                 if (ok) then Core._nextRangeAt = now + 1.0; return; end
             end
-            -- Nothing left; stop silently so no chat spam.
-            Core.rangeShoot = false;
-            return;
-        else
-            -- Never saw an ammo id -- bail silently.
-            Core.rangeShoot = false;
-            return;
         end
-    else
-        -- Remember what we're shooting so refresh works later.
-        Core._lastAmmoId   = cur.Id;
-        Core._lastAmmoName = cur.Name;
+        -- Nothing left; stop silently so no chat spam.
+        Core.rangeShoot = false;
+        return;
     end
+
+    -- Remember what we're shooting so refresh works later.
+    Core._lastAmmoId   = cur.Id;
+    Core._lastAmmoName = cur.Name;
+    Core._lastAmmoSlot = slot;
+
     -- Mob target gate.
     if (not Core.hasValidMobTarget()) then return; end
     Core._nextRangeAt = now + RANGE_INTERVAL;
@@ -1081,25 +1125,30 @@ end
 local function handleRangeCmd(args)
     if (#args < 1 or (args[1] or ''):lower() ~= 'rng') then return false; end
     local arg = (args[2] or 'toggle'):lower();
+    local function snapshot()
+        local cur, slot = Core.currentAmmo();
+        if (cur) then
+            Core._lastAmmoId = cur.Id;
+            Core._lastAmmoName = cur.Name;
+            Core._lastAmmoSlot = slot;
+        end
+    end
     if (arg == 'on') then
-        Core.rangeShoot = true; Core._nextRangeAt = 0;
-        -- Snapshot current ammo for refresh fallback.
-        local cur = Core.currentAmmo();
-        if (cur) then Core._lastAmmoId = cur.Id; Core._lastAmmoName = cur.Name; end
+        Core.rangeShoot = true; Core._nextRangeAt = 0; snapshot();
     elseif (arg == 'off') then
         Core.rangeShoot = false;
     elseif (arg == 'toggle' or arg == 't') then
         Core.rangeShoot = not Core.rangeShoot;
         Core._nextRangeAt = 0;
-        if (Core.rangeShoot) then
-            local cur = Core.currentAmmo();
-            if (cur) then Core._lastAmmoId = cur.Id; Core._lastAmmoName = cur.Name; end
-        end
+        if (Core.rangeShoot) then snapshot(); end
     elseif (arg == 'status' or arg == '?') then
-        Core.echo('rng=%s  ammo=%s(%s)  next in %.1fs',
+        local thrower = Core.isReturningThrower();
+        Core.echo('rng=%s  mode=%s  ammo=%s(%s) in %s  next in %.1fs',
             tostring(Core.rangeShoot),
+            thrower and 'returning-thrower' or 'consumable',
             tostring(Core._lastAmmoName),
             tostring(Core._lastAmmoId),
+            tostring(Core._lastAmmoSlot),
             math.max(0, Core._nextRangeAt - os.clock()));
     end
     return true;
