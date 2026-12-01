@@ -443,6 +443,7 @@ _G.__chharPupSidecarsLoaded = _G.__chharPupSidecarsLoaded or false;
 
 profile.OnLoad = function()
     gSettings.AllowAddSet = true;
+    Core.ensurePlugin('NoBlink');  -- anti-flicker across gear swaps
     Burden.hook();
     Burden.hookHUD();
     -- Only load sidecars on the FIRST OnLoad of this session.  Subsequent
@@ -529,8 +530,7 @@ end
 
 profile.HandleWeaponskill = function()
     local ws = gData.GetAction().Name;
-    if (sets.WS[ws]) then gFunc.EquipSet(sets.WS[ws]);
-    else                  gFunc.EquipSet(sets.WS.Default); end
+    gFunc.EquipSet(Core.resolveWS(sets, ws));
 end
 
 profile.HandleAbility = function()

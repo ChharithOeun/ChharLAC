@@ -153,7 +153,7 @@ end
 --   sets.Idle[IdleMode]       -- e.g., sets.Idle.Field, sets.Idle.Town, sets.Idle.DT
 --   sets.Defense[DefenseMode] -- when DefenseMode != None
 --   sets.Movement             -- when player is moving
-function Core.resolveIdle(sets)
+function Core.resolveIdle(sets, restMode)
     local layers = { sets.Idle };
     if (sets.Idle and sets.Idle[Core.state.IdleMode]) then
         table.insert(layers, sets.Idle[Core.state.IdleMode]);
@@ -166,6 +166,16 @@ function Core.resolveIdle(sets)
     local okP, ply = pcall(function() return gData.GetPlayer(); end);
     if (okP and ply and ply.IsMoving and sets.Movement) then
         set = Core.layer(set, sets.Movement);
+    end
+    -- Resting overlay: job-defined sets.Resting wins; otherwise fall back
+    -- to Core.REST_MP or Core.REST_HP template per the restMode hint.
+    -- Doing this here means HandleDefault is a single gFunc.EquipSet call,
+    -- which minimizes blink frequency even when NoBlink isn't loaded.
+    if (okP and ply and tostring(ply.Status or '') == 'Resting') then
+        local overlay = sets.Resting
+            or (restMode == 'mp' and Core.REST_MP)
+            or Core.REST_HP;
+        if (overlay) then set = Core.layer(set, overlay); end
     end
     return set;
 end
@@ -187,15 +197,39 @@ function Core.resolveTP(sets)
     return Core.layer(table.unpack(layers));
 end
 
--- Weaponskill resolver. sets.WS.Default + sets.WS[wsName] + mode overlay.
+-- Weaponskill resolver.  Layering, in order (later wins):
+--   1. sets.WS.Default                 (base attack gear every WS wants)
+--   2. sets.WS[dStat]                  (auto-selected per WS from the
+--                                       Core._WS_DSTAT table -- STR/DEX/
+--                                       INT/MND/AGI/VIT/CHR)
+--   3. sets.WS[wsName]                 (per-WS specifics: Rampage multi-hit,
+--                                       Blade: Hi dark magic, etc.)
+--   4. sets.WS[WeaponskillMode]        (Acc / Mod / etc. from /lac mode ws)
+--   5. Core.STAT_INT when hybrid magic (Blade: Chi, Dragon Kick w/Footwork)
+-- Jobs that don't have per-stat overlays still work -- missing entries
+-- just skip the layer.
 function Core.resolveWS(sets, wsName)
-    local layers = { sets.WS and sets.WS.Default };
-    if (wsName and sets.WS and sets.WS[wsName]) then
+    if (not sets.WS) then return {}; end
+    local layers = { sets.WS.Default };
+    local dStat = wsName and Core.wsDStat(wsName) or nil;
+    if (dStat) then
+        -- Prefer job-local per-stat overlay; fall back to Core.WS_<stat>
+        -- template so jobs that don't customize still get era-75 gear.
+        local overlay = sets.WS[dStat] or Core['WS_' .. dStat];
+        if (overlay) then table.insert(layers, overlay); end
+    end
+    if (wsName and sets.WS[wsName]) then
         table.insert(layers, sets.WS[wsName]);
     end
     if (Core.state.WeaponskillMode ~= 'Normal'
-        and sets.WS and sets.WS[Core.state.WeaponskillMode]) then
+        and sets.WS[Core.state.WeaponskillMode]) then
         table.insert(layers, sets.WS[Core.state.WeaponskillMode]);
+    end
+    -- Hybrid magic WSes (Blade: Hi/Chi, Dragon Kick in Footwork, etc.)
+    -- read master INT/MATT for the magic portion.  Layer the midcast INT
+    -- template at a weak priority so dedicated named overrides still win.
+    if (wsName and Core.wsIsHybrid(wsName)) then
+        table.insert(layers, 2, Core.STAT_INT or {});
     end
     return Core.layer(table.unpack(layers));
 end
@@ -473,18 +507,49 @@ Core._WS_DSTAT = {
     ["Skewer"]             = 'STR',
     ["Wheeling Thrust"]    = 'STR',
     ["Impulse Drive"]      = 'STR',
-    -- Ranged (RNG/COR)
-    ["Slug Shot"]          = 'AGI',
+    -- Archery (RNG/SAM/BRD/NIN)
+    ["Flaming Arrow"]      = 'STR',
     ["Piercing Arrow"]     = 'STR',
-    ["Sidewinder"]         = 'STR',   -- ranged WS, STR + AGI
-    ["Blast Shot"]         = 'STR',
-    ["Hot Shot"]           = 'STR',
+    ["Dulling Arrow"]      = 'STR',
+    ["Sidewinder"]         = 'STR',   -- STR + AGI
+    ["Blast Arrow"]        = 'STR',
+    ["Arching Arrow"]      = 'AGI',
+    ["Empyreal Arrow"]     = 'AGI',
+    ["Namas Arrow"]        = 'STR',
+    -- Marksmanship (RNG/COR/THF)
+    ["Hot Shot"]           = 'AGI',
     ["Split Shot"]         = 'STR',
-    ["Last Stand"]         = 'STR',
-    ["Numbing Shot"]       = 'AGI',
+    ["Sniper Shot"]        = 'AGI',
+    ["Slug Shot"]          = 'AGI',
+    ["Blast Shot"]         = 'STR',
+    ["Heavy Shot"]         = 'STR',
     ["Detonator"]          = 'AGI',
-    -- Marksmanship WSes with first-hit bonus
+    ["Numbing Shot"]       = 'AGI',
+    ["Last Stand"]         = 'STR',
     ["Coronach"]           = 'AGI',
+    ["Leaden Salute"]      = 'AGI',   -- STR+AGI hybrid dark magic
+    ["Wildfire"]           = 'AGI',   -- magic ranged (fire)
+    -- Great Katana (SAM)
+    ["Tachi: Enpi"]        = 'STR',
+    ["Tachi: Hobaku"]      = 'STR',
+    ["Tachi: Goten"]       = 'STR',
+    ["Tachi: Kagero"]      = 'STR',   -- fire-element hybrid
+    ["Tachi: Jinpu"]       = 'STR',   -- wind-element hybrid
+    ["Tachi: Koki"]        = 'STR',   -- light-element hybrid
+    ["Tachi: Yukikaze"]    = 'STR',
+    ["Tachi: Gekko"]       = 'STR',
+    ["Tachi: Kasha"]       = 'STR',
+    ["Tachi: Kaiten"]      = 'STR',   -- Relic WS, STR+ fTP
+    -- Scythe (DRK)
+    ["Slice"]              = 'STR',
+    ["Dark Harvest"]       = 'STR',
+    ["Shadow of Death"]    = 'STR',
+    ["Nightmare Scythe"]   = 'STR',   -- hybrid, INT component
+    ["Spinning Scythe"]    = 'STR',
+    ["Vorpal Scythe"]      = 'STR',
+    ["Guillotine"]         = 'STR',
+    ["Cross Reaper"]       = 'STR',   -- Relic, STR-heavy
+    ["Spiral Hell"]        = 'STR',
 };
 function Core.wsDStat(wsName)
     return Core._WS_DSTAT[wsName] or 'STR';   -- STR default: most era WSes
@@ -499,6 +564,12 @@ Core._WS_HYBRID = {
     ["Starburst"]=true, ["Sunburst"]=true, ["Full Swing"]=true, ["Shell Crusher"]=true,
     ["Raiden Thrust"]=true, ["Cyclone"]=true, ["Energy Steal"]=true, ["Energy Drain"]=true,
     ["Hexa Strike"]=true, ["Black Halo"]=true,
+    -- Great Katana elemental tachis (hybrid physical + magic ele portion):
+    ["Tachi: Kagero"]=true, ["Tachi: Jinpu"]=true, ["Tachi: Koki"]=true,
+    -- Scythe: Nightmare Scythe has INT drain component.
+    ["Nightmare Scythe"]=true, ["Shadow of Death"]=true,
+    -- Marksmanship magic ranged:
+    ["Leaden Salute"]=true, ["Wildfire"]=true,
 };
 function Core.wsIsHybrid(wsName) return Core._WS_HYBRID[wsName] == true; end
 
@@ -511,6 +582,12 @@ Core._WS_MULTIHIT = {
     ["Dancing Edge"]=true, ["Evisceration"]=true, ["Mercy Stroke"]=true,
     ["Penta Thrust"]=true, ["Vorpal Thrust"]=true, ["Vorpal Blade"]=true, ["Swift Blade"]=true,
     ["Decimation"]=true, ["Mistral Axe"]=true,
+    -- Great Katana multi-hit:
+    ["Tachi: Yukikaze"]=true, ["Tachi: Gekko"]=true, ["Tachi: Kasha"]=true,
+    -- Scythe multi-hit:
+    ["Guillotine"]=true, ["Cross Reaper"]=true, ["Spiral Hell"]=true,
+    -- Marksmanship multi-hit:
+    ["Coronach"]=true,  -- 3-hit
 };
 function Core.wsIsMultiHit(wsName) return Core._WS_MULTIHIT[wsName] == true; end
 
@@ -984,5 +1061,145 @@ Core.STAT_CHR = {
     Legs  = "Bard's Cannions",       -- Song precast +5
     Feet  = "Bard's Slippers",       -- Nightingale/Troubadour
 };
+
+-- ===========================================================================
+-- Plugin helpers (2026-12-01).
+-- NoBlink stops the "destroy + rebuild actor" cycle that fires on every
+-- gear swap -- without it, a profile that swaps MP-rest -> precast ->
+-- midcast -> idle looks like a strobe light.  The plugin check uses
+-- Ashita's IPluginManager:IsLoaded(name) (verified in Phoenix SDK
+-- annotations/SDK/IPluginManager.lua).
+-- ===========================================================================
+function Core.isPluginLoaded(name)
+    if (not name) then return false; end
+    local okM, mgr = pcall(function()
+        return AshitaCore:GetPluginManager();
+    end);
+    if (not okM or not mgr) then return false; end
+    local okL, loaded = pcall(function() return mgr:IsLoaded(name); end);
+    return okL and loaded == true;
+end
+
+-- Ensure a plugin is loaded.  If already loaded, no-op.  If not, queues
+-- a /load <name>.  Used by each profile's OnLoad to pull NoBlink in
+-- without the user having to remember to load it.
+function Core.ensurePlugin(name)
+    if (not name) then return; end
+    if (Core.isPluginLoaded(name)) then return true; end
+    -- Queue the load command; Ashita treats /load as a plugin loader at the
+    -- top-level command handler.  Silent -- we don't want OnLoad spam.
+    local okQ, chat = pcall(function() return AshitaCore:GetChatManager(); end);
+    if (okQ and chat) then
+        pcall(function() chat:QueueCommand(1, '/load ' .. name); end);
+    end
+    return false;
+end
+
+-- Bundled profile OnLoad: common work every job does.  Each job's OnLoad
+-- calls this once; everything after is job-specific (trainer register,
+-- debug echo, etc.).
+--   gSettings.AllowAddSet toggle (LAC universally needs this)
+--   NoBlink pull-in (anti-flicker across swaps)
+function Core.onProfileLoad()
+    pcall(function() gSettings.AllowAddSet = true; end);
+    Core.ensurePlugin('NoBlink');
+end
+
+-- Phoenix weaponskills.lua: WSC = sum of per-WS stat weights (str_wsc,
+-- dex_wsc, etc.) + attacker:getMod(STR)/DEX/..., then multiplied by fTP
+-- and PDIF.  Gear that pumps the dominant stat WINS -- usually by a lot.
+--
+-- Jobs set sets.WS.Default once (base ATT/ACC/STR frame).  Core.resolveWS
+-- auto-layers one of these templates based on Core.wsDStat(wsName).  No
+-- more hand-rolling 20 WS overlays per job.
+--
+-- Named overlays (sets.WS["Raging Fists"]) still win -- they layer LAST.
+-- ===========================================================================
+
+-- +STR WS overlay.  Most Phoenix melee WSes are STR-dominant.
+--   Rajas Ring         (lvl 72, ToAU NM)   STR+5
+--   Flame Ring         (lvl 30)            STR+3 Fire-element ATT
+--   Warwolf Belt       (lvl 60)            STR+5
+--   Chivalrous Chain   (lvl 50)            STR+1 ATT+3
+--   Brutal Earring     (lvl 70 ENM)        Double Attack +5%
+--   Byakko's Haidate   (lvl 72, HNM)       STR+10 ATT+14 Haste
+--   Amemet Mantle +1   (lvl 60)            STR+2 ATT+10
+--   Cerberus Mantle    (lvl 73)            ATT+10 (generic WS back)
+Core.WS_STR = {
+    Neck  = "Chivalrous Chain",
+    Ear1  = "Brutal Earring",
+    Ring1 = "Rajas Ring",
+    Ring2 = "Flame Ring",
+    Back  = "Cerberus Mantle",
+    Waist = "Warwolf Belt",
+    Legs  = "Byakko's Haidate",
+};
+
+-- +DEX WS overlay.  Multi-hit DEX WSes (Blade: Shun, Dancing Edge,
+-- Evisceration) crit more with DEX AND benefit from DA/TA.
+--   Peacock Charm      (lvl 40)            ACC+15 DEX+4
+--   Optical Hat        (lvl 52, Papyrus)   ACC+10 DEX+5
+--   Toreador's Ring    (lvl 45)            DEX+4
+--   Enkidu's Subligar  (lvl 73)            DEX+4 ATT+10
+--   Woodsman Ring      (lvl 71)            ACC+5 DEX+3
+Core.WS_DEX = {
+    Head  = "Optical Hat",
+    Neck  = "Peacock Charm",
+    Ear1  = "Brutal Earring",
+    Ring1 = "Rajas Ring",
+    Ring2 = "Toreador's Ring",
+    Back  = "Amemet Mantle +1",
+    Waist = "Swift Belt",
+    Legs  = "Enkidu's Subligar",
+};
+
+-- +VIT WS overlay.  Howling Fist, Shoulder Tackle, Steel Cyclone VIT portion.
+--   Adaman Celata      (lvl 56)            VIT+2 DEF+
+--   Haubergeon         (lvl 59)            VIT+5 ATT+20 ACC+10
+--   Alkyoneus's Bracelets (lvl 73)         VIT+4 ATT+
+--   Guardian's Earring (lvl 60)            VIT+2
+--   Minuet Earring was fake; dropped.
+Core.WS_VIT = {
+    Head  = "Adaman Celata",
+    Body  = "Haubergeon",
+    Hands = "Alkyoneus's Bracelets",
+    Ring1 = "Flame Ring",
+    Ring2 = "Rajas Ring",
+    Waist = "Warwolf Belt",
+    Legs  = "Byakko's Haidate",
+};
+
+-- +AGI WS overlay.  Ranged WSes (Sidewinder, Last Stand) + Blade: Hi + Cyclone.
+--   Hunter's Jerkin    (lvl 57, RNG AF)    AGI+5 Ranged ACC+5
+--   Sniper's Ring      (lvl 40)            ACC+5
+--   Enkidu's Mittens   (lvl 73)            AGI+4 Ranged ATT+
+--   Adventurer's Mantle (if owned)         AGI+
+Core.WS_AGI = {
+    Head  = "Optical Hat",
+    Neck  = "Peacock Amulet",
+    Ear1  = "Volley Earring",
+    Ear2  = "Merman's Earring",
+    Body  = "Hunter's Jerkin",
+    Hands = "Enkidu's Mittens",
+    Ring1 = "Rajas Ring",
+    Ring2 = "Sniper's Ring",
+    Back  = "Amemet Mantle +1",
+    Waist = "Swift Belt",
+    Legs  = "Enkidu's Subligar",
+    Feet  = "Enkidu's Leggings",
+};
+
+-- +INT WS overlay.  Magic WSes (Shell Crusher, Full Swing) -- reuse
+-- midcast INT template directly; it's the same gear.
+Core.WS_INT = Core.STAT_INT;
+
+-- +MND WS overlay.  Shining Blade / Seraph Blade / Hexa Strike / Black Halo.
+-- Reuse midcast MND template since Phoenix routes magic-WS dStat through
+-- the same stat read.
+Core.WS_MND = Core.STAT_MND;
+
+-- +CHR WS overlay.  Shadowstitch is the main CHR-weighted WS; BRD WSes
+-- (Death Blossom, etc.) don't scale CHR.  Reuse midcast CHR template.
+Core.WS_CHR = Core.STAT_CHR;
 
 return Core;

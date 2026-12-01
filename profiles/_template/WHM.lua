@@ -85,6 +85,7 @@ sets.JA["Afflatus Misery"] = { Body="Cleric's Briault" };
 
 profile.OnLoad = function()
     gSettings.AllowAddSet = true;
+    Core.ensurePlugin('NoBlink');  -- anti-flicker across gear swaps
     Core.registerTrainer(whmTrainer);
     Sub.echo("[Chharizard WHM] loaded.");
 end
@@ -93,14 +94,12 @@ profile.OnUnload = function()
     Sub.echo("[Chharizard WHM] unloaded.");
 end
 profile.HandleDefault = function()
-    gFunc.EquipSet(sets.Idle);
-    if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
-    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'mp'); end
+    gFunc.EquipSet(Core.resolveIdle(sets, 'mp'));  -- Idle+Movement+Resting in one swap
     Sub.tick(true);
     Core.trainTick();
 end
 profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); end
-profile.HandleWeaponskill = function() gFunc.EquipSet(sets.WS.Default); end
+profile.HandleWeaponskill = function() gFunc.EquipSet(Core.resolveWS(sets, ws)); end
 profile.HandleAbility = function()
     local ja = gData.GetAction().Name;
     if (sets.JA[ja]) then gFunc.EquipSet(sets.JA[ja]); end

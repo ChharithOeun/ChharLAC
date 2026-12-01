@@ -107,14 +107,13 @@ sets.Midcast = {
 
 profile.OnLoad = function()
     gSettings.AllowAddSet = true;
+    Core.ensurePlugin('NoBlink');  -- anti-flicker across gear swaps
     Sub.echo("[Chharizard WAR] Profile loaded.");
 end
 profile.OnUnload = function() Sub.echo("[Chharizard WAR] Profile unloaded."); end
 
 profile.HandleDefault = function()
-    gFunc.EquipSet(sets.Idle);
-    if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
-    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'hp'); end
+    gFunc.EquipSet(Core.resolveIdle(sets, 'hp'));  -- Idle+Movement+Resting in one swap
     Sub.tick(true);
 end
 profile.HandleEngaged = function()
@@ -122,8 +121,7 @@ profile.HandleEngaged = function()
 end
 profile.HandleWeaponskill = function()
     local ws = gData.GetAction().Name;
-    if (sets.WS[ws]) then gFunc.EquipSet(sets.WS[ws]);
-    else gFunc.EquipSet(sets.WS.Default); end
+    gFunc.EquipSet(Core.resolveWS(sets, ws));
 end
 profile.HandleAbility = function()
     local ja = gData.GetAction().Name;

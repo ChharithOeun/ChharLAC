@@ -260,6 +260,7 @@ end
 
 profile.OnLoad = function()
     gSettings.AllowAddSet = true;
+    Core.ensurePlugin('NoBlink');  -- anti-flicker across gear swaps
     Core.registerTrainer(brdTrainer);   -- hidden skillup loop
     Core.echo('[Chharizard BRD] loaded (server=%s, auto=%s).',
         Core.server, tostring(Core.automationAllowed));

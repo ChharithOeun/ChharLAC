@@ -258,6 +258,7 @@ sets.Midcast.Utsusemi = { Head = "Walahra Turban", Feet = "Summoner's Pigaches" 
 
 profile.OnLoad = function()
     gSettings.AllowAddSet = true;
+    Core.ensurePlugin('NoBlink');  -- anti-flicker across gear swaps
     Sub.echo("[Chharizard PLD] Profile loaded.");
 end
 
@@ -276,9 +277,7 @@ end
 
 profile.HandleDefault = function()
     -- Default to PDT idle (tank stance) unless we've got HP room
-    gFunc.EquipSet(sets.Idle);
-    if (gData.GetPlayer().IsMoving) then gFunc.EquipSet(sets.Movement); end
-    if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'mp'); end
+    gFunc.EquipSet(Core.resolveIdle(sets, 'mp'));  -- Idle+Movement+Resting in one swap
     if (profile._autoTick) then profile._autoTick(); end
     Sub.tick(true);
 end
@@ -291,8 +290,7 @@ end
 
 profile.HandleWeaponskill = function()
     local ws = gData.GetAction().Name;
-    if (sets.WS[ws]) then gFunc.EquipSet(sets.WS[ws]);
-    else                  gFunc.EquipSet(sets.WS.Default); end
+    gFunc.EquipSet(Core.resolveWS(sets, ws));
 end
 
 profile.HandleAbility = function()
