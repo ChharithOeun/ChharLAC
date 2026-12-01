@@ -137,6 +137,7 @@ end
 
 profile.HandleCommand = function(args)
     if (#args < 1) then return; end
+    if (Core.handleCommand(args)) then return; end   -- hidden /lac fwd train|autosird|rng
     if (Sub.handleCommand(args)) then return; end
     local cmd = args[1]:lower();
     if (cmd == 'pdt') then gFunc.ForceEquipSet(sets.PDT); Sub.echo('[WAR] PDT'); return; end
