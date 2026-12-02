@@ -1,5 +1,102 @@
 # Changelog
 
+## v3.0.0 - 2026-12-01
+
+Major release: ChharLAC becomes a **standalone fork** of LuAshitacast
+rather than a profile set that sits on top of it.  Thorny's original
+engine (MIT) is preserved under `addons/chharlac/` with full credit.
+
+### Added
+
+- **Fork of LuAshitacast 2.14** as `addons/chharlac/`.  Chat header
+  rebranded `[ChharLAC]`.  Command prefixes: `/chharlac`, `/clac`,
+  plus the original `/lac` and `/luashitacast` for muscle memory.
+- **`DEPLOY-CHHARLAC.ps1`** — one-command installer for public users.
+- **Mote-style resolvers** in `lac_core.lua`:
+  - `Core.resolvePrecast` with FastCast + skill + per-spell layering
+  - `Core.resolveMidcast` with element-obi + CastingMode auto-overlay
+  - `Core.resolveIdle(sets, restMode)` — single call covers Idle,
+    Movement, Defense, and Resting layers (one EquipSet per frame)
+  - `Core.resolveWS` with auto per-stat gear from `Core._WS_DSTAT`
+- **Stat templates** anchored to Phoenix magic.lua / weaponskills.lua:
+  - `STAT_MND`, `STAT_INT`, `STAT_CHR` for midcast
+  - `WS_STR`, `WS_DEX`, `WS_VIT`, `WS_AGI` for weaponskills
+  - `REST_MP`, `REST_HP` for /heal
+  - `MIDCAST_SIRD` (Mekira-oi + Dark Ring + FC stack)
+- **Element overlay**: Karin/Hyorin/Furin/Dorin/Rairin/Suirin/Korin/
+  Anrin Obi auto-swap on day OR weather match.  Covers nukes, cures
+  (Light-inferred), hybrid-magic WSes (Blade: Hi/Chi, Tachi: Kagero
+  etc., Wildfire, Leaden Salute).
+- **Auto-SIRD**: layers SIRD gear when player is Engaged OR HPP<95%.
+  Toggle: `/chharlac fwd autosird`.
+- **Auto-ranged** (`/chharlac fwd rng toggle`):
+  - Handles bows + arrows, guns + bullets, crossbows + bolts
+  - Returning throws (Boomerang / Discus / Angelstone)
+  - Consumable throws (Shuriken / Pebble / Chakram stacks)
+  - Pole Grip filter (StackSize ≤ 1 = not ammo)
+  - Name-match for Ammo-slot contents (Fire Bomblet won't be
+    mistaken for bow ammo)
+  - Auto-equip compatible ammo on toggle
+  - Refresh from wardrobes when active stack depletes
+  - Silent toggle; `/chharlac fwd rng status` for debug
+- **Hidden trainer** (`/chharlac fwd train toggle`) for WHM/BLM/BLU/
+  RDM/SCH/SMN/NIN/BRD:
+  - Cycles each job's skillable spells (Cure, Protect, Dia, Stone,
+    nukes, Utsusemi: Ichi, Carbuncle summon/release, songs)
+  - `Core.handleRestCycle` sits at <20% MP, stands at full
+  - `Core.nextLearnedSpell` skips unlearned tiers silently
+  - `Core.hasItem` gate for NIN tool check (Shihei)
+  - SCH Grimoire-aware rotation (Light Arts vs Dark Arts routing)
+- **NoBlink plugin auto-load** via `Core.ensurePlugin` on profile load
+- **CONTRIBUTING.md** with PR etiquette and gear-accuracy guidelines
+
+### Changed
+
+- `Core.resolveIdle` collapses Idle + IdleMode + Defense + Movement
+  + Resting into a single merged EquipSet call per frame.
+- Per-WS overlays replaced bulk `= sets.WS.Default` across WAR/NIN/
+  MNK/THF (plus auto per-stat for the other 16 jobs via Core).
+- Per-job midcast rewritten to layer `Core.STAT_MND/INT/CHR` with
+  per-spell polish instead of ad-hoc hand-rolled sets.
+- All 20 jobs now route `HandleCommand` through `Core.handleCommand`
+  so `/chharlac fwd` commands reach the shared handlers.
+- `Core.hasValidMobTarget` reads `target.Index` + entity-manager HP%
+  (previous `.HPPercent` field was invented and always nil).
+- `Core.hasSpell` uses the 2-arg `GetSpellByName(name, 0)` form and
+  checks `HasSpellData()` first per Ashita API rules.
+- Resting gear replaces ad-hoc Nashira with proper era-75 pieces
+  (Errant / Serket / Penitent / Rostrum for MP; Beetle+1 / Jelly /
+  Bounding for HP).
+
+### Fixed
+
+- **`_slotItem` packed-index decode** — Ashita's `equipmententry_t.Index`
+  is `(container << 8) | slot`.  Prior code treated `.Slot` as the
+  container and returned nil for every equipped slot.  Verified
+  against checkmate/core/player.lua.
+- **NIN `Sub="Bloody Bolts"`** was invalid (bolts aren't a sub-weapon);
+  removed.
+- **Ammo clobber during auto-ranged**: `Core.resolveIdle` force-
+  overlays captured ammo while `rangeShoot` is on, so sets.Idle's
+  melee proc ammo (Fire Bomblet on NIN) can't stomp arrows every
+  HandleDefault tick.
+- **Fake item names** removed: Minuet Earring, Strendu Ring (both
+  didn't exist in era).
+- **"Forager's Mantle" slot bug**: was in Body slot (6 places in
+  PUP.lua), should be Back.  LAC silently skipped all six overlays
+  — biggest in-game Pet: ATT recovery in the audit.
+- **NIN tools silence**: Utsusemi: Ichi stops gracefully when Shihei
+  runs out instead of pulsing "no proper tools" errors.
+- Trainer no longer self-casts enfeebles/nukes on `<me>` (Dia, Stone,
+  etc.) — target-gated correctly.
+
+### Reorganised
+
+- Moved `lac_core.lua` to a true behaviour layer (2000+ lines of
+  helpers, templates, resolvers, state machine)
+- Deploy script mirrors profiles into new chharlac config dir and
+  rewrites path refs
+
 ## v1.0.0 - 2026-09-28
 
 Initial public release.
