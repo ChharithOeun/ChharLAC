@@ -39,7 +39,8 @@ if (-not (Test-Path $AddonSrc)) {
 # 1. Deploy the engine
 if (Test-Path $AddonDest) { Remove-Item -Recurse -Force $AddonDest }
 Copy-Item -Recurse -Force $AddonSrc $AddonDest
-Write-Host "  [1/3] Engine copied ($(Get-ChildItem -Recurse $AddonDest | Measure-Object).Count files)" -ForegroundColor Green
+$count = (Get-ChildItem -Recurse -File $AddonDest | Measure-Object).Count
+Write-Host "  [1/3] Engine copied ($count files)" -ForegroundColor Green
 
 # 2. Mirror existing luashitacast config into chharlac config dir so
 #    profile folders (e.g. Chharizard_3679, Seahawks_12459, _template) work.
