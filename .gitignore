@@ -30,6 +30,8 @@ profiles/*_[0-9]*/
 
 # Local-only convenience launchers (not for publication)
 PUSH.bat
+PUSH.ps1
+COMMIT-*.ps1
 
 # --- bannable automation: never ship in public repo ---
 addons/chhardig/
@@ -43,3 +45,4 @@ addons/chhardig.old/
 REMOVE-CHHARDIG.ps1
 *.chhardig.bak
 
+*.bak

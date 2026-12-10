@@ -288,11 +288,11 @@ sets.Idle = {
     Head    = "Empress Hairpin",
     Neck    = "Peacock Amulet",
     Ear1    = "Merman's Earring",
-    Ear2    = "Puppetry Earring",     -- Automaton skill
+    Ear2    = "Melody Earring",     -- Automaton skill
     Body    = "Summoner's Doublet",
     Hands   = "Puppetry Dastanas",
     Ring1   = "Rajas Ring",
-    Ring2   = "Puppetmaster's Ring",  -- Automaton skill
+    Ring2   = "Woodsman Ring",  -- Automaton skill
     Back    = "Amemet Mantle +1",
     Waist   = "Life Belt",
     Legs    = "Puppetry Churidars",
@@ -404,7 +404,7 @@ sets.PetWS = {                       -- pet using a mob-skill / WS
     Legs    = "Pantin Churidars",
     Feet    = "Puppetry Babouches",
     Back    = "Forager's Mantle",    -- Pet: ATT/ACC if Amemet not owned
-    Waist   = "Incarnation Sash",    -- +Pet: WSD if available
+    Waist   = "Warwolf Belt",    -- +Pet: WSD if available
 };
 
 sets.PetSpell = {                    -- pet casting magic (Stormwaker head)
@@ -429,7 +429,7 @@ sets.PetOverdrive = {
 -- Worn briefly while USING a pet-heal item so any Item Use time reduction
 -- applies (some pieces have "Item use +N", niche but era-relevant).
 sets.PetHealing = {
-    -- Ear2 = "Recovery Earring",  -- item use time reduction if you find one
+    -- Ear2 = aspirational item-use-time reduction earring (not on Phoenix)
 };
 
 -- ============================================================================

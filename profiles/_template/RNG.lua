@@ -32,7 +32,7 @@
 --   - Head: Optical Hat, Bison Warbonnet (Rapid Shot), Empress Hairpin (HP)
 --   - Neck: Peacock Amulet, Peacock Charm, Uggalepih Pendant (magic)
 --   - Body: Scorpion Harness, Hachiryu Haramaki +1
---   - Hands: Adaman Mufflers (Slug Shot dmg), Summoner's Bracers (TP), Ryl.Ftm. Gloves (Barrage)
+--   - Hands: Adaman Mufflers (Slug Shot dmg), Summoner's Bracers (TP), Hunter's Bracers (Barrage)
 --   - Legs: Scout's Braccae, Byakko's Haidate, Coronal Squares
 --   - Feet: Summoner's Pigaches, Rutter Sabatons
 --   - Waist: Life Belt (base), Scout's Belt (STR), Swift Belt (haste+2)
@@ -201,10 +201,10 @@ sets.MidshotAcc = {
     Neck    = "Peacock Amulet",
     Ear1    = "Assault Earring",     -- +Acc
     Ear2    = "Volley Earring",
-    Body    = "Ryl.Ftm. Jerkin",     -- Ranger AF body
-    Hands   = "Ryl.Ftm. Gloves",
+    Body    = "Hunter's Jerkin",     -- Ranger AF body
+    Hands   = "Hunter's Bracers",
     Ring1   = "Toreador's Ring",
-    Ring2   = "Longshot Ring",       -- if you have it
+    Ring2   = "Woodsman Ring",       -- if you have it
     Back    = "Amemet Mantle +1",
     Waist   = "Life Belt",
     Legs    = "Scout's Braccae",
@@ -354,11 +354,11 @@ sets.JA = {};
 
 sets.JA["Barrage"] = {
     Ammo    = ammo.AoE,              -- Bomb Arrow for AoE burst; swap to ammo.TP for single-target
-    Hands   = "Ryl.Ftm. Gloves",     -- RNG AF hands enhance Barrage
+    Hands   = "Hunter's Bracers",     -- RNG AF hands enhance Barrage
 };
 
 sets.JA["Sharpshot"] = {
-    Legs    = "Ryl.Ftm. Trousers",   -- RNG AF legs enhance Sharpshot
+    Legs    = "Hunter's Braccae",   -- RNG AF legs enhance Sharpshot
 };
 
 sets.JA["Bounty Shot"] = {
@@ -367,11 +367,11 @@ sets.JA["Bounty Shot"] = {
 };
 
 sets.JA["Scavenge"] = {
-    Feet    = "Orion Socks",         -- Scavenge enhance if you have relic feet
+    Feet    = "Hunter's Socks",         -- Scavenge enhance if you have relic feet
 };
 
 sets.JA["Camouflage"] = {
-    Body    = "Orion Jerkin",        -- Camouflage enhance
+    Body    = "Hunter's Jerkin",        -- Camouflage enhance
 };
 
 -- ---------------------------------------------------------------------------

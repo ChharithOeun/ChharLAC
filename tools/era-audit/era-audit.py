@@ -129,6 +129,12 @@ NOT_GEAR_SUBSTRINGS = (' Magic',
     'Chharmaton', 'Bloody Bolts',    # NIN comment explaining the removed Sub bug
     'Pet Food',   # pet-food variants: Theta, Lambda, etc - items but trainer scope
     'Royal Spearman',    # wiki long-name appears in comment; short name is Ryl.Spr. Horn
+    # /BLU subjob spells used as sets.Midcast keys (not items)
+    'Head Butt', 'Metallic Body', 'Cocoon', 'Refueling', 'Cannonball', 'Pollen',
+    # Axe weaponskills (Mistral Axe / Raging Axe / Rampage are WS, not items)
+    'Mistral Axe', 'Raging Axe',
+    # PUP chat strings printed via Core.chat (sentence-case comments/prints)
+    'want this many', 'Item use', 'cannot use that', 'while healing',
 )
 
 JOB_CODES = {'WAR','MNK','WHM','BLM','RDM','THF','PLD','DRK','BST',

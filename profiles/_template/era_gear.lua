@@ -45,6 +45,7 @@ Head = {
     ["Wyvern Helm"]          = { lvl=56, jobs="DRG",    src="DRG AF quest",                  notes="Wyvern HP/stat boost (AF)" },
     ["Bison Warbonnet"]      = { lvl=74, jobs="RNG",    src="RNG AF+1 (Attowha Chasm)",      notes="RACC+5 Barrage recast" },
     ["Hunter's Beret"]       = { lvl=58, jobs="RNG",    src="RNG AF quest",                  notes="Sharpshot +" },
+    ["Hunter's Beret +1"]    = { lvl=74, jobs="RNG",    src="RNG AF+1 quest",                notes="Phoenix HQ" },
     ["Saotome Kabuto"]       = { lvl=74, jobs="SAM",    src="SAM AF+1 (Attowha Chasm)",      notes="STR/DEX +Store TP" },
     ["Myochin Kabuto"]       = { lvl=58, jobs="SAM",    src="SAM AF quest",                  notes="Store TP+5 Zanshin+" },
     ["Hecatomb Cap"]         = { lvl=74, jobs="WAR DRK", src="Dynamis-Buburimu",              notes="Att/Acc relic" },
@@ -104,6 +105,8 @@ Head = {
     ["Pumpkin Head"]         = { lvl=1,  jobs="all",        src="Harvest Festival",           event=true, wardrobe8=true, notes="Oct event" },
     ["Red Cap"]              = { lvl=1,  jobs="all",        src="Starlight Celebration",      event=true, wardrobe8=true, notes="Dec event" },
     ["Golden Bomb Mask"]     = { lvl=1,  jobs="all",        src="Sunbreeze event",            event=true, wardrobe8=true, notes="Summer event" },
+    -- Phoenix source-verified additions
+    ["Bronze Cap"]           = { lvl=1,  jobs="all",        src="NPC",                        notes="Starter head (Phoenix id=12448)" },
 },
 
 -- =============================================================================
@@ -167,6 +170,21 @@ Body = {
     ["Councilor's Garb"]     = { lvl=71, jobs="all",        src="WoTG Campaign CP",           uncertain=true, event=true, wardrobe8=true, notes="WoTG Campaign" },
     ["Decennial Coat"]       = { lvl=1,  jobs="all",        src="FFXI anniversary event",     event=true, wardrobe8=true, notes="EXP+" },
     ["Moogle Suit"]          = { lvl=1,  jobs="all",        src="Mog Bonanza / event",        event=true, wardrobe8=true, notes="cosmetic" },
+    -- Phoenix source-verified additions
+    ["Blessed Mitts"]        = { lvl=70, jobs="WHM PLD",    src="Quest reward",               notes="Enhancing WHM hands (Phoenix id=14875); +1=lvl70" },
+    ["Blessed Mitts +1"]     = { lvl=70, jobs="WHM PLD",    src="Quest HQ",                   notes="Phoenix id=14877" },
+    ["Cleric's Mitts"]       = { lvl=75, jobs="WHM",        src="WHM JSE",                    notes="Cure Potency (Phoenix id=15104)" },
+    ["Shadow Breastplate"]   = { lvl=75, jobs="DRK WAR PLD", src="BCNM / Nyzul",              notes="MDT body (Phoenix id=14573)" },
+    ["Shadow Trews"]         = { lvl=75, jobs="DRK WAR PLD", src="BCNM / Nyzul",              notes="MDT legs (Phoenix id=15657)" },
+    ["Valor Leggings"]       = { lvl=71, jobs="PLD",        src="PLD JSE",                    notes="PLD AF feet (Phoenix id=15138)" },
+    ["Valor Breeches"]       = { lvl=74, jobs="PLD",        src="PLD JSE",                    notes="PLD AF legs (Phoenix id=15123)" },
+    ["Valor Gauntlets"]      = { lvl=72, jobs="PLD",        src="PLD JSE",                    notes="PLD AF hands (Phoenix id=15108)" },
+    ["Hunter's Jerkin"]      = { lvl=58, jobs="RNG",        src="RNG AF quest",               notes="RNG AF body (Phoenix id=12648)" },
+    ["Hunter's Jerkin +1"]   = { lvl=74, jobs="RNG",        src="RNG AF+1 (Attowha Chasm)",   notes="Phoenix id=14483" },
+    ["Melee Cyclas"]         = { lvl=74, jobs="MNK",        src="MNK JSE / hunt reward",      notes="MNK body (Phoenix id=15088); +1=lvl75" },
+    ["Melee Cyclas +1"]      = { lvl=75, jobs="MNK",        src="MNK JSE HQ",                 notes="MNK body HQ (Phoenix id=14501)" },
+    ["Blessed Bliaut"]       = { lvl=70, jobs="WHM PLD",    src="Quest / BCNM reward",        notes="Enhancing/Divine body (Phoenix id=14436)" },
+    ["Blessed Bliaut +1"]    = { lvl=70, jobs="WHM PLD",    src="Quest HQ",                   notes="Phoenix id=14438" },
 },
 
 -- =============================================================================
@@ -197,6 +215,8 @@ Hands = {
     ["Summoner's Bracers"]   = { lvl=52, jobs="SMN",        src="SMN AF",                     notes="Perpetuation-" },
     ["Saotome Kote"]         = { lvl=71, jobs="SAM",        src="SAM AF2",                    notes="STR+3 STP" },
     ["Scout's Bracers"]      = { lvl=52, jobs="RNG",        src="RNG AF",                     notes="Scavenge+" },
+    ["Hunter's Bracers"]     = { lvl=52, jobs="RNG",        src="RNG AF quest",               notes="Barrage enhance (Phoenix id=13971)" },
+    ["Hunter's Bracers +1"]  = { lvl=74, jobs="RNG",        src="RNG AF+1 (Attowha Chasm)",   notes="Phoenix id=14900" },
     ["Bard's Cuffs"]         = { lvl=52, jobs="BRD",        src="BRD AF",                     notes="Song recast-" },
     ["Mirage Bazubands"]     = { lvl=52, jobs="BLU",        src="BLU AF",                     notes="Blue Magic+" },
     ["Corsair's Gants"]      = { lvl=50, jobs="COR",        src="COR AF",                     notes="Phantom Roll+" },
@@ -214,6 +234,11 @@ Hands = {
     ["Usukane Gote"]         = { lvl=74, jobs="WAR MNK PLD DRK SAM", src="Salvage",           notes="VIT+ HP+" },
     ["Ares's Gauntlets"]     = { lvl=72, jobs="melee",      src="Salvage",                    notes="DA/ACC" },
     ["Skadi's Bazubands"]    = { lvl=72, jobs="THF RNG NIN BLU", src="Salvage",               notes="Acc/Eva" },
+    -- Phoenix source-verified additions
+    ["Melee Gloves"]         = { lvl=73, jobs="MNK",        src="MNK JSE / hunt reward",      notes="Phoenix id=15103; +1=lvl75" },
+    ["Melee Gloves +1"]      = { lvl=75, jobs="MNK",        src="MNK JSE HQ",                 notes="Phoenix id=14910" },
+    ["Puppetry Dastanas"]    = { lvl=56, jobs="PUP",        src="PUP JSE",                    notes="Automaton skill (Phoenix id=14930)" },
+    ["Puppetry Dastanas +1"] = { lvl=74, jobs="PUP",        src="PUP JSE HQ",                 notes="Phoenix id=15030" },
 },
 
 -- =============================================================================
@@ -264,6 +289,10 @@ Legs = {
     ["Skadi's Chausses"]     = { lvl=72, jobs="THF RNG NIN BLU", src="Salvage",               notes="Acc/Eva" },
     -- Reraise / event
     ["Wyrm Brais"]           = { lvl=73, jobs="DRG",        src="DRG AF2",                    notes="Jump+" },
+    -- Phoenix source-verified additions
+    ["Igqira Lappas"]        = { lvl=73, jobs="BLM RDM SMN", src="JSE / hunt reward",         notes="Mage legs (Phoenix id=14321)" },
+    ["Puppetry Churidars"]   = { lvl=52, jobs="PUP",        src="PUP JSE",                    notes="Phoenix id=15602; +1=lvl74" },
+    ["Puppetry Churidars +1"]= { lvl=74, jobs="PUP",        src="PUP JSE HQ",                 notes="Phoenix id=16351" },
 },
 
 -- =============================================================================
@@ -308,6 +337,16 @@ Feet = {
     ["Nashira Crackows"]     = { lvl=73, jobs="BLU SMN",    src="Salvage",                    notes="Perp- / BLU skill" },
     ["Raider's Poulaines"]   = { lvl=73, jobs="THF",        src="WoTG AF+1 (THF)",            uncertain=true, notes="TA+/DEX+" },
     ["Wyrm Greaves"]         = { lvl=72, jobs="DRG",        src="DRG AF2",                    notes="Jump+" },
+    -- Phoenix source-verified additions
+    ["Adaman Sollerets"]     = { lvl=73, jobs="WAR DRK PLD", src="Craft (Smithing)",          notes="Adaman kit feet (Phoenix id=12941)" },
+    ["Hunter's Socks"]       = { lvl=60, jobs="RNG",         src="RNG AF quest",              notes="RNG AF feet (Phoenix id=14099)" },
+    ["Hunter's Socks +1"]    = { lvl=74, jobs="RNG",         src="RNG AF+1",                  notes="Phoenix id=15362" },
+    ["Melee Gaiters"]        = { lvl=71, jobs="MNK",        src="MNK JSE / hunt reward",      notes="Phoenix id=15133; +1=lvl75" },
+    ["Melee Gaiters +1"]     = { lvl=75, jobs="MNK",        src="MNK JSE HQ",                 notes="Phoenix id=15666" },
+    ["Rostrum Pumps"]        = { lvl=75, jobs="mages",      src="Nyzul Isle / BCNM",          notes="Mage feet (Phoenix id=15350)" },
+    ["Shadow Sabatons"]      = { lvl=75, jobs="PLD DRK WAR", src="BCNM / Nyzul",              notes="PDT/MDT feet (Phoenix id=15740)" },
+    ["Puppetry Babouches"]   = { lvl=54, jobs="PUP",        src="PUP JSE",                    notes="Phoenix id=15686; +1=lvl74" },
+    ["Puppetry Babouches +1"]= { lvl=74, jobs="PUP",        src="PUP JSE HQ",                 notes="Phoenix id=11387" },
 },
 
 -- =============================================================================
@@ -352,6 +391,10 @@ Neck = {
     ["Hope Torque"]          = { lvl=72, jobs="all",     src="CP reward",                 notes="BDT-3%", event=true, wardrobe8=true },
     ["Prudence Torque"]      = { lvl=72, jobs="all",     src="CP reward",                 notes="Enmity-3", event=true, wardrobe8=true },
     ["Temperance Torque"]    = { lvl=72, jobs="all",     src="CP reward",                 notes="Enmity+3", event=true, wardrobe8=true },
+    -- Phoenix source-verified additions
+    ["Enhancing Torque"]     = { lvl=65, jobs="mages",   src="BCNM / craft",              notes="Enhancing skill+5 (Phoenix id=13154)" },
+    ["Wivre Gorget"]         = { lvl=70, jobs="PLD WAR", src="ZNM: Wivre",                notes="VIT+ (Phoenix id=16265); +1=same lvl" },
+    ["Wivre Gorget +1"]      = { lvl=70, jobs="PLD WAR", src="ZNM: Wivre HQ",             notes="Phoenix id=16266" },
 },
 
 -- =============================================================================
@@ -392,6 +435,9 @@ Waist = {
     -- PLD/tank
     ["Royal Knight's Belt"]  = { lvl=70, jobs="PLD",     src="San d'Oria mission",        notes="Enmity+3" },
     ["Alkyoneus's Belt"]     = { lvl=72, jobs="DD",      src="ZNM: Alkyoneus",            notes="HP+20 STR+3" },
+    -- Phoenix source-verified additions
+    ["Resolute Belt"]        = { lvl=60, jobs="all",     src="BCNM / NPC",                notes="PDT belt (Phoenix id=15887)" },
+    ["Scout's Belt"]         = { lvl=70, jobs="RNG",     src="RNG JSE",                   notes="Ranged Acc+ (Phoenix id=15876)" },
 },
 
 -- =============================================================================
@@ -429,6 +475,9 @@ Ear = {
     ["Pixie Earring"]        = { lvl=70, jobs="mages",   src="HNM drop",                  notes="Light MAB+" },
     -- Summoner's Horn is a BRD/SMN earring (quirky slot)
     ["Summoner's Horn"]      = { lvl=52, jobs="SMN",     src="SMN AF",                    notes="SMN earring (not head)" },
+    -- Phoenix source-verified additions
+    ["Drone Earring"]        = { lvl=35, jobs="RNG",     src="NPC / quest",               notes="Ranged Acc (Phoenix id=13361)" },
+    ["Genin Earring"]        = { lvl=30, jobs="NIN",     src="NIN quest",                 notes="Ninjutsu skill (Phoenix id=14736)" },
 },
 
 -- =============================================================================
@@ -483,6 +532,9 @@ Ring = {
     ["Mermaid Ring"]         = { lvl=11, jobs="all",      src="Fishing guild",             notes="Water Breathing" },
     ["Enfeebling Ring"]      = { lvl=71, jobs="mages",    src="BCNM: Groin Yoin's",        notes="Enfeeble skill+5" },
     ["Elemental Ring"]       = { lvl=71, jobs="mages",    src="BCNM70",                    notes="Elemental skill+5" },
+    -- Phoenix source-verified additions
+    ["Puissance Ring"]       = { lvl=36, jobs="all",      src="NPC / quest",               notes="STR+ attack (Phoenix id=13530)" },
+    ["Puissance Ring +1"]    = { lvl=36, jobs="all",      src="NPC HQ",                    notes="Phoenix id=14601" },
 },
 
 -- =============================================================================
@@ -577,6 +629,8 @@ Main = {
     ["Horn"]                 = { lvl=20, jobs="BRD",     type="Instrument", src="NPC",                 notes="Low-level starter" },
     ["Cornette"]             = { lvl=7,  jobs="BRD",     type="Instrument", src="NPC",                 notes="Starter wind" },
     ["Harpsichord"]          = { lvl=1,  jobs="BRD",     type="Instrument", src="NPC",                 notes="Starter" },
+    -- Phoenix source-verified additions
+    ["Justice Sword"]        = { lvl=73, jobs="PLD WAR RDM", type="Sword", src="BCNM / NPC",            notes="Phoenix id=17710" },
 },
 
 -- =============================================================================
@@ -662,6 +716,9 @@ Ammo = {
     ["Trump Card"]           = { lvl=30, jobs="COR",         src="COR quest",             notes="COR Phantom Roll ammo" },
     ["Hedgehog Bomb"]        = { lvl=40, jobs="COR",         src="ToAU",                  notes="COR Quickdraw ammo" },
     ["Clarus Stone"]         = { lvl=75, jobs="SMN",         src="WoTG+ event",           uncertain=true, event=true, wardrobe8=true, notes="WoTG+; may not be in Phoenix" },
+    -- Phoenix source-verified additions
+    ["Steel Bullet"]         = { lvl=66, jobs="COR RNG",     src="Craft (Smithing)",      notes="High-end bullet (Phoenix id=18723)" },
+    ["Crossbow Bolt"]        = { lvl=1,  jobs="all",         src="NPC / craft",           notes="Basic crossbow bolt (Phoenix id=17336)" },
 },
 
 };

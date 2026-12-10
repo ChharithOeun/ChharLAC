@@ -127,13 +127,13 @@ sets.MDT = {
     Neck    = "Wivre Gorget",
     Ear1    = "Genin Earring",           -- +MDT
     Ear2    = "Genin Earring",
-    Body    = "Shadow Mail",             -- MDT
-    Hands   = "Aeolian Armlets",
+    Body    = "Shadow Breastplate",      -- MDT (Phoenix name; retail = Shadow Mail)
+    Hands   = "Adaman Mufflers",         -- Adaman kit (Aeolian Armlets not on Phoenix)
     Ring1   = "Shell Ring",
     Ring2   = "Shell Ring",
     Back    = "Shadow Mantle",           -- MDT + Absorb Magic
     Waist   = "Resolute Belt",
-    Legs    = "Shadow Breeches",
+    Legs    = "Shadow Trews",            -- Phoenix name; retail = Shadow Breeches
     Feet    = "Shadow Sabatons",
     Sub     = "Aegis",                   -- MDB
 };
@@ -177,13 +177,13 @@ sets.WS["Atonement"]        = {                  -- Enmity WS, use hate gear
 -- ---------------------------------------------------------------------------
 sets.JA = {};
 sets.JA["Provoke"]          = { Neck = "Chivalrous Chain", Ring1 = "Wivre Ring" };
-sets.JA["Sentinel"]         = { Feet = "Cheval Boots" };       -- +Enmity/Sentinel duration
-sets.JA["Cover"]            = { Head = "Ochain Helm" };        -- +Cover; era: any Pld JSE
-sets.JA["Rampart"]          = { Head = "Ochain Helm" };
-sets.JA["Divine Emblem"]    = { Feet = "Chevalier's Sabatons +1" }; -- +Flash after
+sets.JA["Sentinel"]         = { Feet = "Valor Leggings" };     -- PLD AF feet (Cheval Boots not on Phoenix)
+sets.JA["Cover"]            = { Neck = "Royal Knight's Collar" }; -- Enmity+ (Ochain is the shield itself, not a helm)
+sets.JA["Rampart"]          = { Neck = "Royal Knight's Collar" };
+sets.JA["Divine Emblem"]    = { Feet = "Shadow Sabatons" };    -- era PDT/MDT feet (Chev.Sab.+1 is ilvl99)
 sets.JA["Divine Seal"]      = {};
-sets.JA["Invincible"]       = { Legs = "Cab. Breeches" };      -- +Invincible duration
-sets.JA["Shield Bash"]      = { Hands = "Cab. Gauntlets" };
+sets.JA["Invincible"]       = { Legs = "Valor Breeches" };     -- PLD AF (Cab. Breeches is ilvl99 Caballarius)
+sets.JA["Shield Bash"]      = { Hands = "Valor Gauntlets" };   -- PLD AF (Cab. Gauntlets is ilvl99)
 sets.JA["Holy Circle"]      = {};
 sets.JA["Fealty"]           = {};
 sets.JA["Chivalry"]         = {};
@@ -203,7 +203,7 @@ sets.Precast.FastCast = {
     Body    = "Homam Corazza",           -- FC+2 -- endgame Salvage
     Hands   = "Rostrum Pumps",           -- no wait, Rostrum are feet
     Feet    = "Rostrum Pumps",           -- FC+5% on subjob magic
-    Ring1   = "Prolix Ring",             -- FC+2
+    Ring1   = "Star Ring",               -- MP+ (Prolix Ring is ilvl92)
     Legs    = "Homam Cosciales",
 };
 
@@ -217,19 +217,19 @@ sets.Midcast.Cure = {
     Head    = "Walahra Turban",
     Neck    = "Chivalrous Chain",        -- +Enmity so heals build hate too
     Body    = "Adaman Hauberk",
-    Hands   = "Devout Bracers",          -- Cure Potency %
+    Hands   = "Cleric's Mitts",          -- Cure Potency (Devout Bracers not on Phoenix)
     Ring1   = "Ether Ring",              -- Healing Skill
     Back    = "Cerberus Mantle",
     Legs    = "Rostrum Pumps",           -- feet, but placeholder
     Feet    = "Rostrum Pumps",
-    Waist   = "Blessed Briault",         -- if you have it
+    Waist   = "Cleric's Belt",           -- Healing/Enhancing belt (Blessed Briault was a typo of Bliaut, which is a body slot)
 };
 
 sets.Midcast.Enhancing = {               -- Protect/Shell/Enlight
     Head    = "Walahra Turban",
     Neck    = "Enhancing Torque",
     Body    = "Adaman Hauberk",
-    Hands   = "Weather. Mittens +1",     -- Enhancing Magic Skill
+    Hands   = "Blessed Mitts",           -- Enhancing skill era-75 WHM hands (Phoenix id=12722 series)
 };
 
 sets.Midcast.Flash = {                   -- max Enmity for the biggest hate spike
