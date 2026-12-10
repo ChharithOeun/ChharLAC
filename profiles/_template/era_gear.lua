@@ -39,6 +39,15 @@ Head = {
     ["Walahra Turban"]       = { lvl=58, jobs="all",    src="ToAU NPC-sold (Aht Urhgan)",    notes="Haste+2% cheap haste head" },
     ["Optical Hat"]          = { lvl=60, jobs="all",    src="BCNM60: Shattering Stars",      notes="Acc+10 iconic WS head" },
     ["Opo-opo Crown"]        = { lvl=40, jobs="all",    src="NPC",                           notes="CHR+1" },
+    -- Adaman set -- craftable (Smithing), classic heavy DEF/PDT kit for PLD/WAR/DRK
+    ["Adaman Celata"]        = { lvl=56, jobs="WAR DRK PLD", src="Craft (Smithing)",           notes="DEF+40 VIT+2 -- PDT stop" },
+    ["Adaman Barbuta"]       = { lvl=56, jobs="WAR DRK PLD", src="Craft (Smithing) HQ",        notes="DEF+40 VIT+3 -- HQ" },
+    ["Wyvern Helm"]          = { lvl=56, jobs="DRG",    src="DRG AF quest",                  notes="Wyvern HP/stat boost (AF)" },
+    ["Bison Warbonnet"]      = { lvl=74, jobs="RNG",    src="RNG AF+1 (Attowha Chasm)",      notes="RACC+5 Barrage recast" },
+    ["Hunter's Beret"]       = { lvl=58, jobs="RNG",    src="RNG AF quest",                  notes="Sharpshot +" },
+    ["Saotome Kabuto"]       = { lvl=74, jobs="SAM",    src="SAM AF+1 (Attowha Chasm)",      notes="STR/DEX +Store TP" },
+    ["Myochin Kabuto"]       = { lvl=58, jobs="SAM",    src="SAM AF quest",                  notes="Store TP+5 Zanshin+" },
+    ["Hecatomb Cap"]         = { lvl=74, jobs="WAR DRK", src="Dynamis-Buburimu",              notes="Att/Acc relic" },
     -- AF (artifact) heads -- all ERA via AF quest
     ["Warrior's Mask"]       = { lvl=52, jobs="WAR",    src="WAR AF quest",                  notes="DA+ATT" },
     ["Beast Helm"]           = { lvl=52, jobs="BST",    src="BST AF quest",                  notes="+Charm skill" },
@@ -166,6 +175,8 @@ Body = {
 Hands = {
     -- Classic BCNM / NPC / craft hands
     ["Dusk Gloves"]          = { lvl=72, jobs="DD",         src="Fenrir Prime drop",          notes="Haste+2%" },
+    -- Adaman set hands
+    ["Adaman Mufflers"]      = { lvl=56, jobs="WAR DRK PLD", src="Craft (Smithing)",           notes="DEF+28 VIT+2 -- Adaman kit" },
     ["Dusk Gloves +1"]       = { lvl=72, jobs="DD",         src="Fenrir Prime (HQ)",          notes="Haste+3%" },
     ["Enkidu's Mittens"]     = { lvl=74, jobs="WAR MNK THF BST BLU", src="ZNM: Enkidu",       notes="STR+5 DA+2%" },
     ["Alkyoneus's Bracelets"]= { lvl=73, jobs="WAR MNK THF BST DRG", src="ZNM: Alkyoneus",    notes="STR+5 Haste+1%" },
@@ -223,6 +234,12 @@ Legs = {
     ["Cleric's Pantaloons"]  = { lvl=50, jobs="WHM",        src="WHM AF+1 quest",             notes="Cure+ MP+", uncertain=true },
     ["Chaos Cuisses"]        = { lvl=58, jobs="DRK",        src="DRK AF",                     notes="Acc+" },
     ["Assassin's Culottes"]  = { lvl=73, jobs="THF",        src="THF AF",                     notes="Movement +12%" },
+    ["Assassin's Culottes +1"]={ lvl=74, jobs="THF",        src="Attowha Chasm quest",        notes="TA / Flee+ (AF+1)" },
+    ["Raider's Trousers"]    = { lvl=71, jobs="THF",        src="Dynamis-Buburimu",           notes="THF relic legs" },
+    ["Hunter's Braccae"]     = { lvl=58, jobs="RNG",        src="RNG AF quest",               notes="RNG AF legs" },
+    ["Hunter's Braccae +1"]  = { lvl=71, jobs="RNG",        src="RNG AF+1",                   notes="Accuracy+ Store TP+" },
+    ["Adaman Cuisses"]       = { lvl=56, jobs="WAR DRK PLD", src="Craft (Smithing)",          notes="DEF+40 VIT+2 -- Adaman kit legs" },
+    ["Saotome Haidate"]      = { lvl=74, jobs="SAM",        src="SAM AF+1 (Attowha Chasm)",   notes="STR/Store TP" },
     ["Ninja Hakama"]         = { lvl=24, jobs="NIN",        src="NPC/Craft",                  notes="Sub-AF NIN legs" },
     ["Hachiya Hakama"]       = { lvl=58, jobs="NIN",        src="NIN AF2",                    notes="Dual Wield+" },
     ["Drachen Brais"]        = { lvl=58, jobs="DRG",        src="DRG AF",                     notes="Jump+ attack" },
@@ -317,6 +334,8 @@ Neck = {
     ["Promise Badge"]        = { lvl=68, jobs="all",     src="CoP: Promyvion",            notes="MP+15 regen" },
     ["Enfeebling Torque"]    = { lvl=71, jobs="RDM BLM WHM SCH BRD", src="CoP KSNM",       notes="Enfeeble skill+5" },
     ["Healer's Torque"]      = { lvl=71, jobs="WHM SCH", src="CoP KSNM",                  notes="Healing skill+5" },
+    ["Flute Belt"]           = { lvl=1,  jobs="BRD",     src="Quest reward (SandO)",      notes="CHR+2 Wind instrument +1 -- despite the name, this is a NECK slot item" },
+    ["Justice Badge"]        = { lvl=22, jobs="all",     src="Promyvion",                 notes="Enmity+ accessory" },
     -- Elemental WS gorgets
     ["Soil Gorget"]          = { lvl=72, jobs="all",     src="BCNM: Elemental",           notes="Earth WS +10% dmg" },
     ["Light Gorget"]         = { lvl=72, jobs="all",     src="BCNM: Elemental",           notes="Light WS +10% dmg" },
@@ -350,6 +369,7 @@ Waist = {
     ["Elanid Belt"]          = { lvl=74, jobs="mages",   src="ZNM: Experimental Lacquer", notes="MACC+5" },
     ["Sacro Cord"]           = { lvl=72, jobs="mages",   src="CoP: PM3 reward",           notes="MP+15" },
     ["Penitent's Rope"]      = { lvl=72, jobs="mages",   src="Dynamis-Buburimu",          notes="Enmity-3" },
+    ["Cleric's Belt"]        = { lvl=55, jobs="WHM",     src="BCNM30",                    uncertain=true, notes="Enhancing +3 Healing +3 CHR+1" },
     ["Warlock's Sash"]       = { lvl=72, jobs="mages",   src="Dynamis",                   notes="MAB+2" },
     ["Mohbwa Sash"]          = { lvl=71, jobs="all",     src="ZNM: Tiny Mandragora",      notes="Store TP+3" },
     ["Boxer's Mantle"]       = { lvl=70, jobs="MNK",     src="MNK AF3 quest",             notes="MNK +kick" },
@@ -572,6 +592,9 @@ Sub = {
     ["Elemental Shield"]     = { lvl=70, jobs="PLD",     src="BCNM70",                         notes="Elem res" },
     ["Buckler"]              = { lvl=5,  jobs="many",    src="NPC",                            notes="Starter shield" },
     ["Lauan Shield"]         = { lvl=15, jobs="many",    src="Craft",                          notes="Mid-low shield" },
+    -- H2H sub-slot cestis (MNK offhand for +fist stats)
+    ["Caster's Cesti"]       = { lvl=50, jobs="WHM BLM RDM SMN SCH", src="Craft (Leathercraft)", notes="Sub-slot cesti -- INT/MND/CHR flavor for mages" },
+    ["Destroyers"]           = { lvl=71, jobs="MNK NIN THF", src="HNM: Fafnir drop",            notes="Sub H2H kickers" },
     -- Grips (staff / polearm)
     ["Pole Grip"]            = { lvl=60, jobs="all",     src="NPC",                            notes="Staff / Polearm grip" },
     ["Bugard Strap"]         = { lvl=65, jobs="staves",  src="Craft",                          notes="Staff grip +dmg" },
@@ -595,14 +618,17 @@ Range = {
     ["Annihilator"]          = { lvl=75, jobs="RNG",  src="RNG Relic alt (Dynamis)",      notes="Marksman Relic" },
     ["Culverin"]             = { lvl=73, jobs="COR",  src="Craft/BCNM ToAU",              notes="Mid-high gun" },
     ["Heavy Crossbow"]       = { lvl=60, jobs="many", src="Craft",                        notes="Crossbow" },
-    -- Instruments (BRD worn in Range)
+    -- Instruments (BRD worn in Range).  Short names match in-game.
+    ["Cornette"]             = { lvl=7,  jobs="BRD",  src="NPC",                          notes="Starter wind -- Range slot" },
+    ["Maple Harp"]           = { lvl=9,  jobs="BRD",  src="NPC/craft",                    notes="Starter string -- Range slot" },
+    ["Horn"]                 = { lvl=20, jobs="BRD",  src="NPC",                          notes="Low-level wind -- Range slot" },
+    ["Ryl.Spr. Horn"]        = { lvl=20, jobs="BRD",  src="Conquest NPC (SandO Rank 2)",  notes="Wind instrument + March +1; wiki = Royal Spearman's Horn" },
+    ["Military Harp"]        = { lvl=45, jobs="BRD",  src="Craft (Woodworking)",          notes="String instrument + Singing +1 + String skill" },
     ["Faerie Piccolo"]       = { lvl=50, jobs="BRD",  src="NPC/craft",                    notes="Wind instrument -- Range slot" },
     ["Mary's Horn"]          = { lvl=50, jobs="BRD",  src="NPC/craft",                    notes="String instrument -- Range slot" },
     ["Angel Lyre"]           = { lvl=50, jobs="BRD",  src="NPC/craft",                    notes="Fallback -- Range slot" },
-    ["Cornette"]             = { lvl=7,  jobs="BRD",  src="NPC",                          notes="Starter wind -- Range slot" },
-    ["Horn"]                 = { lvl=20, jobs="BRD",  src="NPC",                          notes="Low-level -- Range slot" },
     ["Marsyas"]              = { lvl=72, jobs="BRD",  src="HNM",                          notes="March +1 effect -- Range slot" },
-    ["Daurdabla"]            = { lvl=74, jobs="BRD",  src="CoP/Besieged",                 uncertain=true, notes="BRD -castcast" },
+    ["Daurdabla"]            = { lvl=74, jobs="BRD",  src="CoP/Besieged",                 uncertain=true, notes="BRD +dummysong extender" },
     -- PUP automaton controller (RNG slot on PUP)
     ["Animator"]             = { lvl=20, jobs="PUP",  src="PUP quest",                    notes="Automaton controller" },
     ["Animator P"]           = { lvl=50, jobs="PUP",  src="PUP quest",                    notes="Higher-tier automaton" },

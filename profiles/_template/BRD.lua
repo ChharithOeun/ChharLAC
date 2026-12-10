@@ -26,9 +26,9 @@ local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_
 local Inst = {
     -- NOTE: use the in-game resource short name, not the wiki long name.
     -- LAC silently no-ops when the string doesn't match the client's item
-    -- name, which left the previously-equipped item (Maple Harp) in place.
-    Wind     = "Ryl.Spr. Horn",   -- Royal Spearman's Horn; March / Minuet / Madrigal
-    String   = "Maple Harp",      -- Ballad / Paeon / Requiem
+    -- name.  Verify names in-game with /check or the inventory tooltip.
+    Wind     = "Ryl.Spr. Horn",   -- Royal Spearman's Horn (lvl 20); March / Minuet / Madrigal
+    String   = "Military Harp",   -- lvl 45, +Singing +1 +String skill; Ballad / Paeon / Requiem
     Lyre     = "Ryl.Spr. Horn",   -- Lullaby / fallback
     -- (future upgrades, uncomment as acquired)
     -- Wind    = "Faerie Piccolo",   -- lvl 50
@@ -220,9 +220,15 @@ end
 -- Phoenix routes Threnody through the MACC path (it enfeebles), so MACC
 -- gear pays; Ballad/Paeon potency reads CHR + Singing skill only;
 -- Minuet/Madrigal potency scales with CHR + wind instrument skill.
-sets.Midcast['SongWind']   = { Neck="Aoidos' Matinee", Legs="Aoidos' Rhingrave" };  -- +Wind skill if owned
-sets.Midcast['SongString'] = { Neck="Aoidos' Matinee", Hands="Aoidos' Manchettes" };
-sets.Midcast['SongLyre']   = {};   -- no routine overlay; Pianissimo etc.
+-- Per-song-type stacking on top of Midcast.Singing.  Era-75 has few pieces
+-- that boost ONE instrument skill without boosting the others, so these
+-- overlays are mostly empty by design -- the dominant era-75 pieces
+-- (Chanter's Torque, Bard's AF, Corsette +1) are already in STAT_CHR.
+-- Fill these in if you acquire song-type-specific gear (e.g., post-era
+-- Fili / Aoidos pieces -- they'd be POST and need adding to era_gear_audit).
+sets.Midcast['SongWind']   = {};
+sets.Midcast['SongString'] = {};
+sets.Midcast['SongLyre']   = {};
 
 -- Threnody / Elegy / Requiem need MACC to land their debuff portion.
 -- These are strings mechanically but the MACC overlay is more valuable

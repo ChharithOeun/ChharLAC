@@ -22,8 +22,10 @@ return {
     ["Aoidos' Calot +1"]       = { era='POST', replace="Bard's Roundlet",    notes='Empyrean BRD head' },
     ["Aoidos' Cothurnes +2"]   = { era='POST', replace="Bard's Slippers",    notes='Empyrean BRD feet' },
     ["Aoidos' Hongreline +2"]  = { era='POST', replace="Bard's Jstcorps",    notes='Empyrean BRD body' },
+    ["Aoidos' Manchettes"]     = { era='POST', replace="Bard's Cuffs",       notes='Empyrean BRD hands (base)' },
     ["Aoidos' Manchettes +2"]  = { era='POST', replace="Bard's Cuffs",       notes='Empyrean BRD hands' },
     ["Aoidos' Matinee"]        = { era='POST', replace="Flute Belt",         notes='Empyrean BRD neck; era alt = +CHR/music neck' },
+    ["Aoidos' Rhingrave"]      = { era='POST', replace="Bard's Cannions",    notes='Empyrean BRD legs (base)' },
     ["Aoidos' Rhingrave +2"]   = { era='POST', replace="Bard's Cannions",    notes='Empyrean BRD legs' },
     ["Fili Rhingrave"]         = { era='POST', replace="Bard's Cannions",    notes='Empyrean BRD legs; same role as Aoidos' },
     -- SCH Reforged (Argute)
