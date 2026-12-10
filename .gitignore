@@ -36,3 +36,10 @@ addons/chhardig/
 addons/chhardig.old/
 *.chhardig.bak
 
+
+# --- removed per private-repo split (do not ship) ---
+addons/chhardig/
+addons/chhardig.old/
+REMOVE-CHHARDIG.ps1
+*.chhardig.bak
+
