@@ -32,6 +32,8 @@ profiles/*_[0-9]*/
 PUSH.bat
 PUSH.ps1
 COMMIT-*.ps1
+CLEANUP-REPO.ps1
+CLEANUP-*.ps1
 
 # --- bannable automation: never ship in public repo ---
 addons/chhardig/
