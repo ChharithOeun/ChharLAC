@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.12.0 - 2026-12-31
+
+### Added
+
+- **`sets.IdleMage`** (optional): layered over `sets.Idle` when the subjob
+  is WHM, BLM, RDM, SMN, SCH or BLU. Lets a job idle in evasion or defense
+  gear normally and in MP gear with a mage subjob.
+
 ## v3.11.0 - 2026-12-31
 
 ### Added

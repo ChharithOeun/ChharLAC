@@ -161,11 +161,18 @@ Core.autoSird = true;
 -- ---------------------------------------------------------------------------
 -- Layers:
 --   sets.Idle (base)
+--   sets.IdleMage             -- when the subjob is a mage
 --   sets.Idle[IdleMode]       -- e.g., sets.Idle.Field, sets.Idle.Town, sets.Idle.DT
 --   sets.Defense[DefenseMode] -- when DefenseMode != None
 --   sets.Movement             -- when player is moving
+-- Subjobs that make MP gear worth wearing while idle.
+local MAGE_SUBJOBS = { WHM = true, BLM = true, RDM = true, SMN = true, SCH = true, BLU = true };
+
 function Core.resolveIdle(sets, restMode)
     local layers = { sets.Idle };
+    if (sets.IdleMage and MAGE_SUBJOBS[gData.GetPlayer().SubJob]) then
+        table.insert(layers, sets.IdleMage);
+    end
     if (sets.Idle and sets.Idle[Core.state.IdleMode]) then
         table.insert(layers, sets.Idle[Core.state.IdleMode]);
     end
