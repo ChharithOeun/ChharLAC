@@ -1,5 +1,23 @@
 # Changelog
 
+## v3.10.0 - 2026-12-31
+
+### Added
+
+- **Three-step casting on every job.** Fast Cast gear before the cast,
+  spell interruption gear while casting, then the potency gear from
+  `sets.Midcast` just before the spell finishes. Songs skip the middle
+  step because they cannot be interrupted. `/lac fwd autosird off` turns
+  the middle step off.
+- **Snapshot and Rapid Shot gear** before every ranged attack.
+- Mages use an interruption wand while casting when out of combat with
+  under 300 TP, and get their own weapon back afterwards.
+
+### Removed
+
+- The old `Core.MIDCAST_SIRD` template. None of its pieces reduce spell
+  interruption on Phoenix.
+
 ## v3.9.0 - 2026-12-31
 
 ### Added

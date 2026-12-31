@@ -142,50 +142,19 @@ function Core.resolveMidcast(sets, spell)
     if (spell and sets.Midcast[spell.Skill])      then table.insert(layers, sets.Midcast[spell.Skill]); end
     if (spell and sets.Midcast[spell.Name])       then table.insert(layers, sets.Midcast[spell.Name]); end
 
-    -- Auto-SIRD: if the user hasn't manually forced a CastingMode AND
-    -- autoSird is enabled AND the player is in a combat state (Engaged,
-    -- or lost HP recently), overlay the SIRD set.  This happens on every
-    -- spell during combat with no macro needed.
     local mode = Core.state.CastingMode;
-    if (mode == 'Normal' and Core.autoSird and Core.shouldAutoSird()) then
-        mode = 'SIRD';
-    end
-
     if (mode ~= 'Normal') then
-        -- Mode-named overlay; fall back to Core.MIDCAST_<mode> when the
-        -- job hasn't defined its own.  Makes CastingMode SIRD work on
-        -- every mage without per-job gear maintenance.
-        local modeOverlay = sets.Midcast[mode] or Core['MIDCAST_' .. mode];
+        local modeOverlay = sets.Midcast[mode];
         if (modeOverlay) then table.insert(layers, modeOverlay); end
     end
     return Core.layerWorn(unpack(layers));
 end
 
 -- ---------------------------------------------------------------------------
--- Auto-SIRD trigger (defaults ON).  Any ONE of:
---   * player.Status == 'Engaged'              (you're in melee)
---   * HPP < 95                                (you took damage recently)
---   * a mob within render-range has your idx as its target
---     (handled when the entity API is cheap; skipped if slow)
--- The explicit /lac mode casting <mode> always wins -- this only kicks in
--- when CastingMode is 'Normal'.  Toggle with /lac fwd autosird on|off.
+-- Interruption gear while casting (see INTERRUPT_GEAR).  On by default,
+-- toggle with /lac fwd autosird on|off.
 -- ---------------------------------------------------------------------------
 Core.autoSird = true;
-
-function Core.shouldAutoSird()
-    local okP, ply = pcall(function() return gData.GetPlayer(); end);
-    if (okP and ply) then
-        if (tostring(ply.Status or '') == 'Engaged') then return true; end
-    end
-    local okQ, pt = pcall(function()
-        return AshitaCore:GetMemoryManager():GetParty();
-    end);
-    if (okQ and pt) then
-        local okH, hpp = pcall(function() return pt:GetMemberHPPercent(0); end);
-        if (okH and hpp and hpp < 95) then return true; end
-    end
-    return false;
-end
 
 -- ---------------------------------------------------------------------------
 -- Idle resolver
@@ -1265,8 +1234,7 @@ local function handleAutoSirdCmd(args)
     elseif (arg == 'toggle' or arg == 't') then
         Core.autoSird = not Core.autoSird;
     elseif (arg == 'status' or arg == '?') then
-        Core.echo('autoSird=%s  (triggers when Engaged OR HPP<95)',
-            tostring(Core.autoSird));
+        Core.echo('interruption gear while casting: %s', Core.autoSird and 'on' or 'off');
     end
     return true;
 end
@@ -1369,34 +1337,6 @@ Core.STAT_INT = {
 --   Corsette +1       (lvl 25)  CHR+5
 --   Bard's Cannions   (lvl 54 BRD AF) Precast song+5
 --   Bard's Slippers   (lvl 50 BRD AF) Nightingale/Troubadour +recast reduction
--- +SIRD / Fast Cast / PDT overlay (Spell Interruption Rate Down).
--- Era-75 has limited pure SIR gear, so the strategy is layered:
---   1. Cut cast time via FastCast (Walahra, Loquac, Dusk set)
---   2. Cut damage taken via PDT (Mekira-oi, Dark Ring, Shadow Mantle)
--- Both compound to reduce the server-side interruption roll.
---   Walahra Turban      (lvl 72)  Haste+4% Fast Cast
---   Loquac. Earring     (lvl 50)  FC+2
---   Mekira-oi           (lvl 73 ENM)  DEF+50 PDT-15% -- biggest single piece
---   Dusk Gloves +1      (lvl 73)  Haste+2% FC+2
---   Dark Ring           (lvl 75 HNM)  PDT variable + SIR-5
---   Shadow Mantle       (lvl 55)  "Shadow" effect (occ. null phys. damage)
---   Byakko's Haidate    (lvl 72)  Haste+5
---   Dusk Ledelsens      (lvl 73)  Haste+2 FC+2
---   Rajas Ring          (lvl 72)  + stats fallback
--- Used via /lac mode casting SIRD -- Core.resolveMidcast auto-layers
--- this on every spell while that mode is active.
-Core.MIDCAST_SIRD = {
-    Head  = "Walahra Turban",
-    Ear1  = "Loquac. Earring",
-    Body  = "Mekira-oi",
-    Hands = "Dusk Gloves +1",
-    Ring1 = "Dark Ring",
-    Back  = "Shadow Mantle",
-    Waist = "Swift Belt",
-    Legs  = "Byakko's Haidate",
-    Feet  = "Dusk Ledelsens",
-};
-
 Core.STAT_CHR = {
     Head  = "Bard's Roundlet",       -- Singing+5
     Neck  = "Chanter's Torque",      -- Singing+4
@@ -2378,6 +2318,88 @@ local function restoreWeapons(sets)
     gFunc.EquipSet({ Main = Core._restWeapons.Main, Sub = Core._restWeapons.Sub });
 end
 
+-- ---------------------------------------------------------------------------
+-- Casting and aiming gear you own, on every job.  Ids, best first, from the
+-- Phoenix item tables.
+--   Before the cast: Fast Cast, read by the server when the cast starts.
+--   During the cast: spell interruption rate down, read on every hit taken.
+--   Just before it ends: the potency gear from sets.Midcast.
+--   Before a shot:   Snapshot and Rapid Shot.
+-- ---------------------------------------------------------------------------
+local FASTCAST_GEAR = {
+    Head  = { 12513, 15229, 12132, 12133, 12134, },
+    Ear1  = { 14812, },
+    Body  = { 15091, 14504, 12168, 12169, 12170, 14558, },
+    Ring  = { 26219, },
+    Back  = { 11544, },
+    Legs  = { 15576, 28085, },
+    Feet  = { 15350, },
+};
+local SNAPSHOT_GEAR = {
+    Head  = { 12518, 15235, 16159, },
+    Body  = { 14510, 15097, },
+    Hands = { 15028, 15029, },
+};
+local INTERRUPT_GEAR = {
+    Main  = { 17413, 17441, 17442, },
+    Head  = { 15241, 15192, 12490, },
+    Neck  = { 13174, },
+    Ear1  = { 14758, 15963, },
+    Body  = { 14477, 14442, 12642, 11342, 12618, },
+    Hands = { 15004, 15037, 14882, 13957, },
+    Back  = { 16239, },
+    Waist = { 13238, 13190, 13224, 13233, 13234, 13274, 15887, 13235, 13276, 13188, 15874, 15898, 15892,
+        13212, 15891, 15458, },
+    Legs  = { 16345, 15600, 15123, 15586, 15398, 12847, },
+    Feet  = { 15354, 14091, 14092, 15355, 11365, 15336, 15348, 13002, },
+};
+local FASTCAST_VALUE = {
+    [11544]=1, [12132]=2, [12133]=2, [12134]=2, [12168]=5, [12169]=5, [12170]=5, [12513]=10, [14504]=10, [14558]=5, [14812]=2, [15091]=10, [15229]=10, [15350]=3, [15576]=5, [26219]=1, [28085]=1,
+};
+local POTENCY_LEAD = 0.7;   -- seconds before the cast ends to put potency gear on
+
+-- Fast Cast percent: the pieces precast will wear plus the RDM trait.
+local function fastCastPercent()
+    local total = gSettings.FastCast or 0;
+    local first;
+    for slot, ids in pairs(FASTCAST_GEAR) do
+        local _, _, id = Core.bestOwned(ids);
+        if (id) then total = total + FASTCAST_VALUE[id]; first = id; end
+        if (slot == 'Ring' and id) then
+            local _, _, second = Core.bestOwned(ids, id);
+            if (second) then total = total + FASTCAST_VALUE[second]; end
+        end
+    end
+    local player = gData.GetPlayer();
+    local level  = (player.MainJob == 'RDM' and player.MainJobSync) or (player.SubJob == 'RDM' and player.SubJobSync) or 0;
+    if     (level >= 55) then total = total + 20;
+    elseif (level >= 35) then total = total + 15;
+    elseif (level >= 15) then total = total + 10; end
+    return math.min(total, 80);
+end
+
+local function interruptGear(spell)
+    if (not Core.autoSird or spell.Skill == 'Singing') then return; end   -- songs cannot be interrupted
+    local set  = buildSet(INTERRUPT_GEAR);
+    local worn = gData.GetEquipment();
+    local player = gData.GetPlayer();
+    if (set.Main) then
+        if (player.TP >= REST_SWAP_TP or player.Status == 'Engaged' or Core.weaponHeld()) then
+            set.Main = nil;
+        elseif (not Core._restWeapons) then
+            Core._restWeapons = {   -- your weapon comes back after the cast
+                Main = worn.Main and worn.Main.Name or 'remove',
+                Sub  = worn.Sub and worn.Sub.Name or 'remove',
+                rest = set.Main,
+            };
+        end
+    end
+    if (next(set) == nil) then return; end
+    local seconds = (spell.CastTime or 0) / 1000 * (100 - fastCastPercent()) / 100;
+    gFunc.InterimEquipSet(set);
+    gFunc.SetMidDelay(math.max(seconds - POTENCY_LEAD, 0));
+end
+
 -- Stay in shooting gear between shots instead of swapping back every time.
 local SHOOTING_STANCE = 20;   -- seconds after the last shot
 Core._shotAt = nil;
@@ -2463,7 +2485,10 @@ function Core.install(profile, sets)
     after('HandleMidcast', function()
         local spell = gData.GetAction();
         if (spell and spell.Name == 'Sneak') then gFunc.EquipSet(Core.OVERLAY_SNEAK); end
+        if (spell) then interruptGear(spell); end
     end);
+    after('HandlePrecast', function() gFunc.EquipSet(buildSet(FASTCAST_GEAR)); end);
+    after('HandlePreshot', function() gFunc.EquipSet(buildSet(SNAPSHOT_GEAR)); end);
     after('HandleItem', function()
         local item = gData.GetAction();
         for _, held in pairs(_held) do
