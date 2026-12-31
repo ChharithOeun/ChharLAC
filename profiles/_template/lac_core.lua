@@ -129,7 +129,7 @@ function Core.resolvePrecast(sets, spell)
     if (spell and spell.Name and sets.Precast[spell.Name]) then
         table.insert(layers, sets.Precast[spell.Name]);
     end
-    return Core.layer(unpack(layers));
+    return Core.layerWorn(unpack(layers));
 end
 
 -- Midcast resolver with SIRD and CastingMode overlays.
@@ -158,7 +158,7 @@ function Core.resolveMidcast(sets, spell)
         local modeOverlay = sets.Midcast[mode] or Core['MIDCAST_' .. mode];
         if (modeOverlay) then table.insert(layers, modeOverlay); end
     end
-    return Core.layer(unpack(layers));
+    return Core.layerWorn(unpack(layers));
 end
 
 -- ---------------------------------------------------------------------------
@@ -204,7 +204,7 @@ function Core.resolveIdle(sets, restMode)
         and sets.Defense and sets.Defense[Core.state.DefenseMode]) then
         table.insert(layers, sets.Defense[Core.state.DefenseMode]);
     end
-    local set = Core.layer(unpack(layers));
+    local set = Core.layerWorn(unpack(layers));
     local okP, ply = pcall(function() return gData.GetPlayer(); end);
     if (okP and ply and ply.IsMoving and sets.Movement) then
         set = Core.layer(set, sets.Movement);
@@ -241,7 +241,7 @@ function Core.resolveTP(sets)
         and sets.Defense and sets.Defense[Core.state.DefenseMode]) then
         table.insert(layers, sets.Defense[Core.state.DefenseMode]);
     end
-    return Core.layer(unpack(layers));
+    return Core.layerWorn(unpack(layers));
 end
 
 -- Weaponskill resolver.  Layering, in order (later wins):
@@ -278,7 +278,7 @@ function Core.resolveWS(sets, wsName)
     if (wsName and Core.wsIsHybrid(wsName)) then
         table.insert(layers, 2, Core.STAT_INT or {});
     end
-    local merged = Core.layer(unpack(layers));
+    local merged = Core.layerWorn(unpack(layers));
     -- Element overlay for hybrid-magic WSes and ranged-magic WSes
     -- (Leaden Salute/Wildfire).  Phoenix doMagicWeaponskill calls
     -- addBonusesAbility -> calculateDayAndWeather on the ele field, so
@@ -1823,7 +1823,7 @@ local function ownedItems()
         if (gData.GetContainerAvailable(c)) then
             for i = 1, gData.GetContainerMax(c) do
                 local it = inv:GetContainerItem(c, i);
-                if (it and it.Id > 0 and it.Count > 0) then _owned[it.Id] = true; end
+                if (it and it.Id > 0 and it.Count > 0) then _owned[it.Id] = (_owned[it.Id] or 0) + 1; end
             end
         end
     end
@@ -1844,6 +1844,70 @@ function Core.bestOwned(ids, skip)
         end
     end
     return nil;
+end
+
+-- ---------------------------------------------------------------------------
+-- Skip gear you cannot wear right now (not owned, wrong job, too high level),
+-- so a wish-list piece never blocks a piece you do have.  A slot may also be
+-- a list, best first:   Head = { "Optical Hat", "Empress Hairpin" }
+-- ---------------------------------------------------------------------------
+local _wear, _wearKey = nil, nil;
+
+local function wearableItems()
+    local player = AshitaCore:GetMemoryManager():GetPlayer();
+    local job    = player:GetMainJob();
+    local level  = player:GetMainJobLevel();
+    if (gSettings.AllowSyncEquip ~= false) then level = player:GetJobLevel(job); end   -- same rule as the engine
+    local owned = ownedItems();
+    local key   = string.format('%d/%d/%s', job, level, tostring(_ownedAt));
+    if (_wearKey == key) then return _wear; end
+    _wear, _wearKey = {}, key;
+    for id, count in pairs(owned) do
+        local res = AshitaCore:GetResourceManager():GetItemById(id);
+        if (res and level >= res.Level and bit.band(res.Jobs, math.pow(2, job)) ~= 0) then
+            _wear[res.Name[1]:gsub('%z.*$', ''):lower()] = count;
+        end
+    end
+    return _wear;
+end
+
+function Core.wearable(set)
+    if (type(set) ~= 'table') then return set; end
+    local wear   = wearableItems();
+    local loaded = (next(ownedItems()) ~= nil);   -- false right after login
+    local out, used, lists = {}, {}, {};
+    for slot, item in pairs(set) do
+        if (type(item) == 'string') then
+            local name = item:lower();
+            if (not loaded or wear[name] or name == 'remove' or name == 'displaced') then
+                out[slot]  = item;
+                used[name] = (used[name] or 0) + 1;
+            end
+        elseif (type(item) == 'table' and item[1] ~= nil) then
+            lists[#lists + 1] = slot;
+        else
+            out[slot] = item;
+        end
+    end
+    table.sort(lists);
+    for _, slot in ipairs(lists) do
+        for _, item in ipairs(set[slot]) do
+            local name = item:lower();
+            if ((wear[name] or 0) > (used[name] or 0)) then
+                out[slot]  = item;
+                used[name] = (used[name] or 0) + 1;
+                break;
+            end
+        end
+    end
+    return out;
+end
+
+-- Core.layer for resolvers: a layer only counts for what you can wear.
+function Core.layerWorn(...)
+    local layers = {};
+    for i = 1, select('#', ...) do layers[#layers + 1] = Core.wearable((select(i, ...))) or {}; end
+    return Core.layer(unpack(layers));
 end
 
 local function buildSet(slots)
@@ -1907,11 +1971,11 @@ local AMMO_STAT = {
 Core.shotStat = nil;
 function Core.rangedOverlay(sets, hasOwnSet)
     local set = {};
-    if (not hasOwnSet) then set = buildSet(RANGED_GEAR); end
+    if (not hasOwnSet) then set = Core.layerWorn(sets.Midshot, buildSet(RANGED_GEAR)); end
     local ammo = gData.GetEquipment().Ammo;
     local stat = Core.shotStat or (ammo and AMMO_STAT[ammo.Item.Id]);
     if (stat) then
-        set = Core.layer(set, sets['Ammo' .. stat] or buildSet(PROC_GEAR[stat]));
+        set = Core.layerWorn(set, sets['Ammo' .. stat], buildSet(PROC_GEAR[stat]));
     end
     return set;
 end
@@ -2117,9 +2181,12 @@ function Core.install(profile, sets)
 
     after('OnLoad', function()
         ashita.events.register('packet_in', 'chhar_core_sneak', onPacketIn);
+        gFunc.ChharBaseEquipSet = rawget(gFunc, 'ChharBaseEquipSet') or gFunc.EquipSet;
+        gFunc.EquipSet = function(set) gFunc.ChharBaseEquipSet(Core.wearable(set)); end
     end);
     after('OnUnload', function()
         ashita.events.unregister('packet_in', 'chhar_core_sneak');
+        gFunc.EquipSet = rawget(gFunc, 'ChharBaseEquipSet') or gFunc.EquipSet;
     end);
 
     after('HandleDefault', function()

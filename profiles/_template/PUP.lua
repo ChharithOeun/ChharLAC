@@ -349,7 +349,7 @@ sets.JA = {};
 sets.JA["Activate"]         = { Back = "Forager's Mantle" };
 sets.JA["Deploy"]           = {};
 sets.JA["Deactivate"]       = {};
-sets.JA["Repair"]           = { Hands = "Pup. Dastanas" };  -- +Repair effect
+sets.JA["Repair"]           = { Feet = "Pup. Babouches", Ammo = { "Automat. Oil +2", "Automat. Oil +1", "Automaton Oil" } };  -- +Repair effect; needs oil equipped
 sets.JA["Maintenance"]      = sets.JA["Repair"];
 sets.JA["Overdrive"]        = { Back = "Forager's Mantle" };
 sets.JA["Ventriloquy"]      = {};
@@ -365,7 +365,7 @@ sets.JA["Cooldown"]         = {};
 -- Water -> Pet: Cure Pot/MND, Light -> Pet: MP/healing, Dark -> Pet: MATT).
 -- Puppetry Tobe boosts ALL maneuvers evenly (Automaton: All Mag. Skills +5)
 -- so it's the common base.  Add element-specific pieces when owned.
-local maneuverBase = { Body = "Pup. Tobe", Back = "Forager's Mantle" };
+local maneuverBase = { Hands = "Pup. Dastanas" };   -- maneuver bonus, overload threshold +5
 sets.JA["Fire Maneuver"]    = maneuverBase;   -- Pet: ATT -- consider Pantin Taj (STR)
 sets.JA["Ice Maneuver"]     = maneuverBase;   -- Pet: INT
 sets.JA["Wind Maneuver"]    = maneuverBase;   -- Pet: EVA/AGI
@@ -493,6 +493,7 @@ profile.HandleDefault = function()
     -- If the pet just did something, wear its action gear briefly then return
     local pa = gData.GetPetAction();
     if (pa) then
+        gFunc.EquipSet(sets.Idle);
         if (pa.Type == 'Spell') then
             gFunc.EquipSet(sets.PetSpell);
             if (cfg.overdrive) then gFunc.EquipSet(sets.PetOverdrive); end
@@ -507,6 +508,7 @@ profile.HandleDefault = function()
     -- Otherwise: pet-attack gear if pet exists, else idle
     local pet = gData.GetPet();
     if (pet and pet.Status == 'Engaged') then
+        gFunc.EquipSet(sets.Idle);
         gFunc.EquipSet(sets.PetTP);
         if (cfg.overdrive) then gFunc.EquipSet(sets.PetOverdrive); end
     else

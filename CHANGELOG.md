@@ -1,5 +1,22 @@
 # Changelog
 
+## v3.3.0 - 2026-12-30
+
+### Added
+
+- **Sets skip gear you cannot wear.** Pieces you do not own, or that are
+  too high level or for another job, no longer block a piece you do have.
+- **Best-first lists.** A slot can be a list, and the first piece you can
+  wear is used: `Head = { "Optical Hat", "Empress Hairpin" }`. Sets now
+  keep working as you level or change caps.
+- `sets.Midshot` is honored on jobs without their own ranged handler.
+
+### Fixed
+
+- PUP: maneuvers wear Pup. Dastanas (maneuver bonus, overload threshold)
+  and Repair wears Pup. Babouches (Repair bonus) with oil equipped.
+- PUP: idle gear stays on under pet sets while only the automaton fights.
+
 ## v3.2.0 - 2026-12-30
 
 ### Added
