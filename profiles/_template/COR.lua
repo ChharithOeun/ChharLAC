@@ -10,6 +10,7 @@ sets.Idle = {
     Main="Nirvana", Sub="Pole Grip", Ammo="Bullet", Range="Culverin",
 };
 sets.Movement = { Feet="Rutter Sabatons" };
+sets.Mount    = {};   -- worn while riding; fill in what you like
 sets.TP = {
     Head="Optical Hat", Neck="Peacock Amulet", Ear1="Brutal Earring", Ear2="Assault Earring",
     Body="Homam Corazza", Hands="Dusk Gloves", Ring1="Rajas Ring", Ring2="Sniper's Ring",
@@ -86,4 +87,5 @@ profile.HandleCommand = function(args)
     if (Sub.handleCommand(args)) then return; end
     if (args[1]:lower()=='debug') then Sub.debug(); end
 end
+Core.install(profile, sets);   -- shared Sneak / Mount / ranged / claim
 return profile;

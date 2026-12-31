@@ -11,6 +11,7 @@ sets.Idle = {
     Main="Guttler", Sub="Pole Grip", Ammo="Pet Food Theta",
 };
 sets.Movement = { Feet="Rutter Sabatons" };
+sets.Mount    = {};   -- worn while riding; fill in what you like
 sets.TP = {
     Head="Optical Hat", Neck="Peacock Amulet", Ear1="Brutal Earring", Ear2="Suppanomimi",
     Body="Beast Jackcoat +1", Hands="Beast Gloves", Ring1="Rajas Ring", Ring2="Sniper's Ring",
@@ -169,4 +170,5 @@ profile.HandleCommand = function(args)
     Sub.echo('[BST] Unknown: ' .. sub
           .. '  (auto|reward|call|threshold|hud|pet|debug)');
 end
+Core.install(profile, sets);   -- shared Sneak / Mount / ranged / claim
 return profile;

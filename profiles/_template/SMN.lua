@@ -36,6 +36,7 @@ sets.Idle = {
     Main="Chatoyant Staff", Sub="Caster's Cesti",
 };
 sets.Movement = { Feet="Herald's Gaiters" };
+sets.Mount    = {};   -- worn while riding; fill in what you like
 sets.Resting = { Head="Nashira Turban", Body="Dalmatica", Waist="Penitent's Rope" };
 sets.TP = sets.Idle;
 
@@ -182,4 +183,5 @@ profile.HandleCommand = function(args)
     Sub.echo('[SMN] Unknown: ' .. sub
           .. '  (auto|release|siphon|floor|hud|avatar|debug)');
 end
+Core.install(profile, sets);   -- shared Sneak / Mount / ranged / claim
 return profile;

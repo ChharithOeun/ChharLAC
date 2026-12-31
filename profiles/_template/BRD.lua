@@ -78,6 +78,7 @@ sets.IdleStates = {
 
 -- Movement overlay (applied by resolver when IsMoving)
 sets.Movement = { Feet="Rutter Sabatons" };
+sets.Mount    = {};   -- worn while riding; fill in what you like
 
 -- Defense overlays (applied when DefenseMode != None)
 sets.Defense = {
@@ -386,4 +387,5 @@ profile.HandleCommand = function(args)
     if (cmd == 'debug') then Sub.debug(); end
 end
 
+Core.install(profile, sets);   -- shared Sneak / Mount / ranged / claim
 return profile;

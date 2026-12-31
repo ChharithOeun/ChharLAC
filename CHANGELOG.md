@@ -1,5 +1,28 @@
 # Changelog
 
+## v3.1.0 - 2026-12-30
+
+### Added
+
+- **Sneak boots** on every job. Dream Boots +1 go on while Sneak lands:
+  your own Sneak spell, Silent Oil, Spectral Jig, or Sneak cast on you by
+  another player. They come off afterwards so movement feet stay on.
+- **Mount set** on every job. Fill in `sets.Mount` in the job file.
+- **Ranged gear** on every job. Jobs without their own `sets.Midshot` now
+  wear the best ranged accuracy pieces found in their bags for the shot.
+- **Ammo stat swap**. INT rings and earring for Acid, Sleep, Blind, Venom
+  and Bloody Bolts, Demon Arrow, and Water, Earth and Wind Arrows. MND for
+  Holy Bolts. Override with `sets.AmmoINT` / `sets.AmmoMND`.
+- **`/lac fwd claim`**: one press, one throw at the current target. Uses
+  the first throwable you own that the job can equip (Pebble, Dart, Smart
+  Grenade, Chakram and others). Add an item name to force one.
+
+### Fixed
+
+- PUP: Puppetry Tobe was assigned to the Head slot, and Puppetry gear used
+  names the client does not recognize. Both are corrected (`Pup. Tobe`).
+- `lac_core.lua` no longer depends on `table.unpack` being present.
+
 ## v3.0.0 - 2026-12-01
 
 Major release: ChharLAC becomes a **standalone fork** of LuAshitacast

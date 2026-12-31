@@ -14,6 +14,7 @@ local profile = {};
 local sets = {};
 profile.Sets = sets;
 local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
+local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 
 -- ---------------------------------------------------------------------------
 -- Gear sets -- fill in with era-appropriate items for this job.
@@ -25,6 +26,7 @@ sets.Idle = {
 };
 
 sets.Movement = { Feet = "Rutter Sabatons" };
+sets.Mount    = {};   -- worn while riding; fill in what you like
 sets.TP = {};
 sets.WS = {};
 sets.WS.Default = {};
@@ -96,6 +98,7 @@ end
 profile.HandleCommand = function(args)
     if (#args < 1) then return; end
     -- Shared subjob commands always tried first
+    if (Core.handleCommand(args)) then return; end
     if (Sub.handleCommand(args)) then return; end
 
     -- Job-specific commands go here
@@ -106,4 +109,5 @@ profile.HandleCommand = function(args)
     end
 end
 
+Core.install(profile, sets);   -- shared Sneak / Mount / ranged / claim
 return profile;

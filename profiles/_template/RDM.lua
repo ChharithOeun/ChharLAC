@@ -36,6 +36,7 @@ sets.Idle = {
     Main="Joyeuse", Sub="Genbu's Shield", Ammo="Fire Bomblet",
 };
 sets.Movement = { Feet="Herald's Gaiters" };
+sets.Mount    = {};   -- worn while riding; fill in what you like
 sets.Resting = { Head="Duelist's Chapeau", Waist="Penitent's Rope" };
 sets.TP = {
     Head="Walahra Turban", Neck="Peacock Amulet", Ear1="Brutal Earring", Ear2="Suppanomimi",
@@ -123,4 +124,5 @@ profile.HandleCommand = function(args)
     if (Sub.handleCommand(args)) then return; end
     if (args[1]:lower()=='debug') then Sub.debug(); end
 end
+Core.install(profile, sets);   -- shared Sneak / Mount / ranged / claim
 return profile;

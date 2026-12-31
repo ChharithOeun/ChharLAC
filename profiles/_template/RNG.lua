@@ -137,6 +137,7 @@ sets.Idle = {
 sets.Movement = {
     Feet    = "Rutter Sabatons",     -- +25% movement (Prowler works too)
 };
+sets.Mount    = {};   -- worn while riding; fill in what you like
 
 -- ---------------------------------------------------------------------------
 -- Engaged TP -- meleeing (rare on RNG but happens for skill-up etc.)
@@ -501,6 +502,7 @@ profile.HandlePreshot = function()
 end
 
 profile.HandleMidshot = function()
+    Core.shotStat = ({ Acid='INT', Blind='INT', Bloody='INT', SleepBolt='INT' })[currentMode];
     -- Pick the midshot set by currentMode (a plain Lua var, above).
     if     (currentMode == 'Acc')       then gFunc.EquipSet(sets.MidshotAcc);
     elseif (currentMode == 'Sleep')     then gFunc.EquipSet(sets.MidshotSleep);
@@ -692,4 +694,5 @@ profile.HandleCommand = function(args)
     end
 end
 
+Core.install(profile, sets);   -- shared Sneak / Mount / ranged / claim
 return profile;

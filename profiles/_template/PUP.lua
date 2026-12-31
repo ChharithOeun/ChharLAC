@@ -290,16 +290,17 @@ sets.Idle = {
     Ear1    = "Merman's Earring",
     Ear2    = "Melody Earring",     -- Automaton skill
     Body    = "Summoner's Doublet",
-    Hands   = "Puppetry Dastanas",
+    Hands   = "Pup. Dastanas",
     Ring1   = "Rajas Ring",
     Ring2   = "Woodsman Ring",  -- Automaton skill
     Back    = "Amemet Mantle +1",
     Waist   = "Life Belt",
-    Legs    = "Puppetry Churidars",
-    Feet    = "Puppetry Babouches",
+    Legs    = "Pup. Churidars",
+    Feet    = "Pup. Babouches",
 };
 
 sets.Movement = { Feet = "Rutter Sabatons" };
+sets.Mount    = {};   -- worn while riding; fill in what you like
 
 sets.TP = {
     Head    = "Optical Hat",
@@ -346,7 +347,7 @@ sets.JA = {};
 sets.JA["Activate"]         = { Back = "Forager's Mantle" };
 sets.JA["Deploy"]           = {};
 sets.JA["Deactivate"]       = {};
-sets.JA["Repair"]           = { Hands = "Puppetry Dastanas" };  -- +Repair effect
+sets.JA["Repair"]           = { Hands = "Pup. Dastanas" };  -- +Repair effect
 sets.JA["Maintenance"]      = sets.JA["Repair"];
 sets.JA["Overdrive"]        = { Back = "Forager's Mantle" };
 sets.JA["Ventriloquy"]      = {};
@@ -362,7 +363,7 @@ sets.JA["Cooldown"]         = {};
 -- Water -> Pet: Cure Pot/MND, Light -> Pet: MP/healing, Dark -> Pet: MATT).
 -- Puppetry Tobe boosts ALL maneuvers evenly (Automaton: All Mag. Skills +5)
 -- so it's the common base.  Add element-specific pieces when owned.
-local maneuverBase = { Head = "Puppetry Tobe", Back = "Forager's Mantle" };
+local maneuverBase = { Body = "Pup. Tobe", Back = "Forager's Mantle" };
 sets.JA["Fire Maneuver"]    = maneuverBase;   -- Pet: ATT -- consider Pantin Taj (STR)
 sets.JA["Ice Maneuver"]     = maneuverBase;   -- Pet: INT
 sets.JA["Wind Maneuver"]    = maneuverBase;   -- Pet: EVA/AGI
@@ -391,27 +392,27 @@ sets.Midcast.Healing  = { Ring1 = "Ether Ring" };
 -- Player's Pet: * bonuses (Pet: Attack, Pet: Acc, Pet: Magic Attack) apply.
 -- ---------------------------------------------------------------------------
 sets.PetTP = {                       -- pet melee attack, worn constantly while pet engaged
-    Head    = "Puppetry Tobe",       -- Pet: ATT/stats
+    Body    = "Pup. Tobe",       -- Pet: ATT/stats
     Hands   = "Summoner's Bracers",  -- Pet: ATT
     Legs    = "Pantin Churidars",    -- Pet: ATT (era PUP legs)
-    Feet    = "Puppetry Babouches",  -- Pet: ACC
+    Feet    = "Pup. Babouches",  -- Pet: ACC
     Back    = "Forager's Mantle",    -- was wrongly in Body; Back slot
 };
 
 sets.PetWS = {                       -- pet using a mob-skill / WS
-    Head    = "Puppetry Tobe",
+    Body    = "Pup. Tobe",
     Hands   = "Summoner's Bracers",
     Legs    = "Pantin Churidars",
-    Feet    = "Puppetry Babouches",
+    Feet    = "Pup. Babouches",
     Back    = "Forager's Mantle",    -- Pet: ATT/ACC if Amemet not owned
     Waist   = "Warwolf Belt",    -- +Pet: WSD if available
 };
 
 sets.PetSpell = {                    -- pet casting magic (Stormwaker head)
-    Head    = "Puppetry Tobe",       -- Pet: MAB
-    Hands   = "Puppetry Dastanas",
-    Legs    = "Puppetry Churidars",
-    Feet    = "Puppetry Babouches",
+    Body    = "Pup. Tobe",       -- Pet: MAB
+    Hands   = "Pup. Dastanas",
+    Legs    = "Pup. Churidars",
+    Feet    = "Pup. Babouches",
     Back    = "Forager's Mantle",
 };
 
@@ -421,7 +422,7 @@ sets.PetSpell = {                    -- pet casting magic (Stormwaker head)
 -- skill to pdif.  Applied via the Overdrive buff check in HandleDefault/
 -- HandleEngaged below.
 sets.PetOverdrive = {
-    Hands   = "Puppetry Dastanas",   -- stacks Automaton: skills+ (era piece)
+    Hands   = "Pup. Dastanas",   -- stacks Automaton: skills+ (era piece)
     Legs    = "Pantin Churidars",
     Back    = "Forager's Mantle",
 };
@@ -1341,4 +1342,5 @@ profile.HandleCommand = function(args)
           .. '  (setup <preset> | preset [name] | overdrive | forcews | auto | am | heal | repair | cooldown | mode | head | frame | threshold | buffs | burden | hud | recast | vent | config | debug)');
 end
 
+Core.install(profile, sets);   -- shared Sneak / Mount / ranged / claim
 return profile;

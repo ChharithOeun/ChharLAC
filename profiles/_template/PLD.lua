@@ -83,6 +83,7 @@ sets.Idle = {
 };
 
 sets.Movement = { Feet = "Rutter Sabatons" };
+sets.Mount    = {};   -- worn while riding; fill in what you like
 
 -- TP -- for tanking, focused on hate + defense while attacking
 sets.TP = {
@@ -500,4 +501,5 @@ profile.HandleCommand = function(args)
           .. '  (auto|voke|flash|cure|cocoon|refuel|sentinel|cover|hp|php|config|debug)');
 end
 
+Core.install(profile, sets);   -- shared Sneak / Mount / ranged / claim
 return profile;

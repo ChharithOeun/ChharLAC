@@ -22,6 +22,7 @@
 --         .. 'config/addons/luashitacast/_template/lac_core.lua');
 
 local Core = {};
+local unpack = table.unpack or unpack;   -- works on every LuaJIT build
 
 -- ---------------------------------------------------------------------------
 -- Server config
@@ -128,7 +129,7 @@ function Core.resolvePrecast(sets, spell)
     if (spell and spell.Name and sets.Precast[spell.Name]) then
         table.insert(layers, sets.Precast[spell.Name]);
     end
-    return Core.layer(table.unpack(layers));
+    return Core.layer(unpack(layers));
 end
 
 -- Midcast resolver with SIRD and CastingMode overlays.
@@ -157,7 +158,7 @@ function Core.resolveMidcast(sets, spell)
         local modeOverlay = sets.Midcast[mode] or Core['MIDCAST_' .. mode];
         if (modeOverlay) then table.insert(layers, modeOverlay); end
     end
-    return Core.layer(table.unpack(layers));
+    return Core.layer(unpack(layers));
 end
 
 -- ---------------------------------------------------------------------------
@@ -203,7 +204,7 @@ function Core.resolveIdle(sets, restMode)
         and sets.Defense and sets.Defense[Core.state.DefenseMode]) then
         table.insert(layers, sets.Defense[Core.state.DefenseMode]);
     end
-    local set = Core.layer(table.unpack(layers));
+    local set = Core.layer(unpack(layers));
     local okP, ply = pcall(function() return gData.GetPlayer(); end);
     if (okP and ply and ply.IsMoving and sets.Movement) then
         set = Core.layer(set, sets.Movement);
@@ -240,7 +241,7 @@ function Core.resolveTP(sets)
         and sets.Defense and sets.Defense[Core.state.DefenseMode]) then
         table.insert(layers, sets.Defense[Core.state.DefenseMode]);
     end
-    return Core.layer(table.unpack(layers));
+    return Core.layer(unpack(layers));
 end
 
 -- Weaponskill resolver.  Layering, in order (later wins):
@@ -277,7 +278,7 @@ function Core.resolveWS(sets, wsName)
     if (wsName and Core.wsIsHybrid(wsName)) then
         table.insert(layers, 2, Core.STAT_INT or {});
     end
-    local merged = Core.layer(table.unpack(layers));
+    local merged = Core.layer(unpack(layers));
     -- Element overlay for hybrid-magic WSes and ranged-magic WSes
     -- (Leaden Salute/Wildfire).  Phoenix doMagicWeaponskill calls
     -- addBonusesAbility -> calculateDayAndWeather on the ele field, so
@@ -1781,6 +1782,253 @@ Core.resolveMidcast = function(sets, spell)
         set = Core.layer(set, Core.elementOverlay(elem));
     end
     return set;
+end
+
+-- ===========================================================================
+-- Core.install: shared Sneak / Mount / ranged / claim behavior (v3.1.0).
+--
+-- Every job file ends with one line:
+--     Core.install(profile, sets);
+--     return profile;
+-- It wraps the handlers the engine really calls (HandleDefault, HandleMidcast,
+-- HandleItem, HandleAbility, HandleMidshot, OnLoad, OnUnload).  The job's own
+-- handler always runs first, then the shared gear is layered on top.
+-- ===========================================================================
+
+-- Buff check by status id.
+function Core.buffActive(id)
+    local ok, count = pcall(gData.GetBuffCount, id);
+    return ok and (count or 0) > 0;
+end
+
+local BUFF_MOUNTED = 252;
+local SPELL_SNEAK  = 137;
+
+-- Worn only while a Sneak effect is landing, so movement feet stay on after.
+Core.OVERLAY_SNEAK = { Feet = "Dream Boots +1" };
+
+-- ---------------------------------------------------------------------------
+-- Pick the best piece you own.  Lists are item ids, best first.  Ids avoid
+-- the client's abbreviated names (Omn. Ring, Pup. Tobe, ...).
+-- ---------------------------------------------------------------------------
+local EQUIP_CONTAINERS = { 0, 8, 10, 11, 12, 13, 14, 15, 16 };
+local _owned, _ownedAt = nil, 0;
+
+local function ownedItems()
+    if (_owned and (os.clock() - _ownedAt) < 30) then return _owned; end
+    _owned, _ownedAt = {}, os.clock();
+    local inv = AshitaCore:GetMemoryManager():GetInventory();
+    for _, c in ipairs(EQUIP_CONTAINERS) do
+        if (gData.GetContainerAvailable(c)) then
+            for i = 1, gData.GetContainerMax(c) do
+                local it = inv:GetContainerItem(c, i);
+                if (it and it.Id > 0 and it.Count > 0) then _owned[it.Id] = true; end
+            end
+        end
+    end
+    return _owned;
+end
+
+-- Returns (name, resource) for the first owned item this job can wear.
+function Core.bestOwned(ids, skip)
+    local owned  = ownedItems();
+    local player = AshitaCore:GetMemoryManager():GetPlayer();
+    local job, level = player:GetMainJob(), player:GetMainJobLevel();
+    for _, id in ipairs(ids) do
+        if (owned[id] and id ~= skip) then
+            local res = AshitaCore:GetResourceManager():GetItemById(id);
+            if (res and level >= res.Level and bit.band(res.Jobs, math.pow(2, job)) ~= 0) then
+                return (res.Name[1]:gsub('%z.*$', '')), res, id;
+            end
+        end
+    end
+    return nil;
+end
+
+local function buildSet(slots)
+    local set = {};
+    for slot, ids in pairs(slots) do
+        if (slot == 'Ring') then
+            local first, _, id = Core.bestOwned(ids);
+            set.Ring1 = first;
+            if (id) then set.Ring2 = Core.bestOwned(ids, id); end
+        else
+            set[slot] = Core.bestOwned(ids);
+        end
+    end
+    return set;
+end
+
+-- Ranged accuracy first, then AGI and ranged attack.  Used by jobs that do
+-- not define their own sets.Midshot.
+local RANGED_GEAR = {
+    Head  = { 13915, 16126, 16159, 16157, 13867, 15230, 12469, 16069 },
+    Neck  = { 13056, 15515, 15516, 15517, 13128, 13165, 13117, 15531, 13123 },
+    Body  = { 14550, 14512, 14540, 12648, 14530, 15099, 14539, 14569 },
+    Hands = { 14902, 12690, 14059, 14058, 14943, 14959, 14940, 14944, 12678, 13973 },
+    Ring  = { 13556, 14627, 13460, 15789, 13504, 13467, 15549, 15788, 13455, 13513, 15809, 13281, 13503, 13458 },
+    Back  = { 15476, 16250, 16236, 16221, 11541, 16235, 16237, 13694, 13646, 15491 },
+    Waist = { 15876, 15920, 15879, 15911, 15886, 15945, 15888 },
+    Legs  = { 14307, 14226, 12879, 15573, 15590, 16344, 15127, 15387 },
+    Feet  = { 15661, 12934, 11364, 15715, 15744, 15335, 15694 },
+};
+
+-- Only rings and one earring, so the shot keeps its accuracy pieces.
+local PROC_GEAR = {
+    INT = {
+        Ring = { 11633, 13306, 14619, 14640, 15798, 13539, 14610, 13450, 13285, 13531, 14602, 14685, 15777, 13486, 13284 },
+        Ear1 = { 14741, 13409, 14714, 14728, 14802, 14795, 14721 },
+    },
+    MND = {
+        Ring = { 11632, 13308, 14621, 15806, 14632, 15797, 13541, 14612, 13452, 15805, 13283, 13533, 14604, 14686, 15777 },
+        Ear1 = { 15992, 16012, 13411, 14716, 15991, 15962, 14799 },
+    },
+};
+
+-- Stat each ammo's additional effect uses on Phoenix.  Debuff bolts resist
+-- against INT (additional_effects.lua), the rest have their own item script.
+local AMMO_STAT = {
+    [18148] = 'INT', -- Acid Bolt
+    [18149] = 'INT', -- Sleep Bolt
+    [18150] = 'INT', -- Blind Bolt
+    [18151] = 'INT', -- Bloody Bolt
+    [18152] = 'INT', -- Venom Bolt
+    [18153] = 'MND', -- Holy Bolt
+    [18159] = 'INT', -- Demon Arrow
+    [18698] = 'INT', -- Water Arrow
+    [18699] = 'INT', -- Earth Arrow
+    [18700] = 'INT', -- Wind Arrow
+};
+
+-- Extra gear for the shot being fired.  hasOwnSet: the job already equipped
+-- its own Midshot set.  Per-job override: sets.AmmoINT / sets.AmmoMND.
+-- Core.shotStat: set by jobs (RNG) that swap ammo inside HandleMidshot.
+Core.shotStat = nil;
+function Core.rangedOverlay(sets, hasOwnSet)
+    local set = {};
+    if (not hasOwnSet) then set = buildSet(RANGED_GEAR); end
+    local ammo = gData.GetEquipment().Ammo;
+    local stat = Core.shotStat or (ammo and AMMO_STAT[ammo.Item.Id]);
+    if (stat) then
+        set = Core.layer(set, sets['Ammo' .. stat] or buildSet(PROC_GEAR[stat]));
+    end
+    return set;
+end
+
+-- ---------------------------------------------------------------------------
+-- Sneak cast on you by someone else: spot the cast starting, wear the boots.
+-- ---------------------------------------------------------------------------
+Core._sneakUntil = 0;
+
+local function onPacketIn(e)
+    if (e.id ~= 0x28) then return; end
+    if (ashita.bits.unpack_be(e.data_raw, 10, 2, 4) ~= 8) then return; end          -- spell start
+    if (ashita.bits.unpack_be(e.data_raw, 10, 6, 16) == 28787) then return; end     -- interrupted
+    if (ashita.bits.unpack_be(e.data_raw, 0, 213, 17) ~= SPELL_SNEAK) then return; end
+    local me = AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0);
+    if (ashita.bits.unpack_be(e.data_raw, 18, 6, 32) == me) then
+        Core._sneakUntil = os.clock() + 5;
+    end
+end
+
+-- ---------------------------------------------------------------------------
+-- /lac fwd claim [item]: one key press, one throw at your current target.
+-- Uses the first throwable you own that your job can equip.
+-- ---------------------------------------------------------------------------
+local THROWABLES = {
+    17296, -- Pebble (WAR MNK WHM BLM THF DRK BST BRD RNG NIN DRG SMN)
+    17307, -- Dart
+    17308, -- Hawkeye
+    17309, -- Pinwheel
+    17297, -- Throwing Coin
+    19202, -- Smart Grenade (all jobs, lvl 54)
+    17280, -- Boomerang
+    17290, -- Coarse Boomerang
+    17284, -- Chakram
+    18171, -- Platoon Disc
+    18246, -- Rogetsurin
+};
+Core._throwAt = nil;
+
+local function handleClaimCmd(args)
+    if ((args[1] or ''):lower() ~= 'claim') then return false; end
+    local name, slot = args[2], 'Ammo';
+    if (not name) then
+        local res;
+        name, res = Core.bestOwned(THROWABLES);
+        if (not name) then
+            Core.echo('claim: nothing throwable for this job in your bags (Pebble, Dart, Smart Grenade, Chakram...).');
+            return true;
+        end
+        if (bit.band(res.Slots, 4) ~= 0) then slot = 'Range'; end
+    end
+    if (not Core.hasValidMobTarget()) then
+        Core.echo('claim: target the monster first.');
+        return true;
+    end
+    -- The server refuses shots while resting or mounted.
+    local wait = 0.7;
+    if (gData.GetPlayer().Status == 'Resting') then Core.auto('/heal off'); wait = 2.0; end
+    if (Core.buffActive(BUFF_MOUNTED)) then Core.auto('/dismount'); wait = 2.0; end
+    -- A bow, instrument or Animator in Range blocks an Ammo-slot throw.
+    local other = (slot == 'Ammo') and 'Range' or 'Ammo';
+    gFunc.LockSet({ [slot] = name, [other] = 'remove' }, wait + 3);
+    Core._throwAt = os.clock() + wait;
+    return true;
+end
+
+local _claimOrigHandle = Core.handleCommand;
+Core.handleCommand = function(args)
+    if (handleClaimCmd(args)) then return true; end
+    return _claimOrigHandle(args);
+end
+
+-- ---------------------------------------------------------------------------
+-- Wire it all into a job profile.
+-- ---------------------------------------------------------------------------
+function Core.install(profile, sets)
+    local ownsMidshot = (type(profile.HandleMidshot) == 'function');
+
+    local function after(name, extra)
+        local job = profile[name];
+        profile[name] = function(...)
+            if (job) then job(...); end
+            extra();
+        end
+    end
+
+    after('OnLoad', function()
+        ashita.events.register('packet_in', 'chhar_core_sneak', onPacketIn);
+    end);
+    after('OnUnload', function()
+        ashita.events.unregister('packet_in', 'chhar_core_sneak');
+    end);
+
+    after('HandleDefault', function()
+        if (Core._throwAt and os.clock() >= Core._throwAt) then
+            Core._throwAt = nil;
+            Core.auto('/ra <t>');
+        end
+        if (sets.Mount and Core.buffActive(BUFF_MOUNTED)) then gFunc.EquipSet(sets.Mount); end
+        if (os.clock() < Core._sneakUntil) then gFunc.EquipSet(Core.OVERLAY_SNEAK); end
+    end);
+
+    after('HandleMidcast', function()
+        local spell = gData.GetAction();
+        if (spell and spell.Name == 'Sneak') then gFunc.EquipSet(Core.OVERLAY_SNEAK); end
+    end);
+    after('HandleItem', function()
+        local item = gData.GetAction();
+        if (item and item.Name == 'Silent Oil') then gFunc.EquipSet(Core.OVERLAY_SNEAK); end
+    end);
+    after('HandleAbility', function()
+        local ja = gData.GetAction();
+        if (ja and ja.Name == 'Spectral Jig') then gFunc.EquipSet(Core.OVERLAY_SNEAK); end
+    end);
+
+    after('HandleMidshot', function()
+        gFunc.EquipSet(Core.rangedOverlay(sets, ownsMidshot));
+    end);
 end
 
 return Core;
