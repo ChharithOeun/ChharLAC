@@ -2294,6 +2294,7 @@ local function restingGear()
             rest = first or second,
         };
     end
+    if (Core._restWeapons) then Core._restWeapons.since = nil; end
     local rest = Core._restWeapons and Core._restWeapons.rest or nil;
     mpSet.Main, hpSet.Main = nil, nil;
     local set = needsMP and Core.layer(hpSet, mpSet) or Core.layer(mpSet, hpSet);
@@ -2312,6 +2313,12 @@ local function restoreWeapons(sets)
     local main = worn.Main and worn.Main.Name or 'remove';
     local sub  = worn.Sub and worn.Sub.Name or 'remove';
     if (not Core._restWeapons.rest or (main == Core._restWeapons.Main and sub == Core._restWeapons.Sub)) then
+        Core._restWeapons = nil;
+        return;
+    end
+    -- Give up after a while, for example when the old weapon is no longer in your bags.
+    Core._restWeapons.since = Core._restWeapons.since or os.clock();
+    if (os.clock() - Core._restWeapons.since > 10) then
         Core._restWeapons = nil;
         return;
     end
@@ -2378,26 +2385,117 @@ local function fastCastPercent()
     return math.min(total, 80);
 end
 
+-- Use another main weapon for one action.  Only out of combat and with
+-- little TP, and restoreWeapons puts yours back afterwards.
+local function borrowWeapon(name)
+    local player = gData.GetPlayer();
+    if (player.TP >= REST_SWAP_TP or player.Status == 'Engaged' or Core.weaponHeld()) then return false; end
+    if (not Core._restWeapons) then
+        local worn = gData.GetEquipment();
+        Core._restWeapons = {
+            Main = worn.Main and worn.Main.Name or 'remove',
+            Sub  = worn.Sub and worn.Sub.Name or 'remove',
+            rest = name,
+        };
+    end
+    Core._restWeapons.since = nil;
+    return true;
+end
+
 local function interruptGear(spell)
     if (not Core.autoSird or spell.Skill == 'Singing') then return; end   -- songs cannot be interrupted
-    local set  = buildSet(INTERRUPT_GEAR);
-    local worn = gData.GetEquipment();
-    local player = gData.GetPlayer();
-    if (set.Main) then
-        if (player.TP >= REST_SWAP_TP or player.Status == 'Engaged' or Core.weaponHeld()) then
-            set.Main = nil;
-        elseif (not Core._restWeapons) then
-            Core._restWeapons = {   -- your weapon comes back after the cast
-                Main = worn.Main and worn.Main.Name or 'remove',
-                Sub  = worn.Sub and worn.Sub.Name or 'remove',
-                rest = set.Main,
-            };
-        end
-    end
+    local set = buildSet(INTERRUPT_GEAR);
+    if (set.Main and not borrowWeapon(set.Main)) then set.Main = nil; end
     if (next(set) == nil) then return; end
     local seconds = (spell.CastTime or 0) / 1000 * (100 - fastCastPercent()) / 100;
     gFunc.InterimEquipSet(set);
     gFunc.SetMidDelay(math.max(seconds - POTENCY_LEAD, 0));
+end
+
+-- ---------------------------------------------------------------------------
+-- Songs.  On Phoenix a buff song's strength comes from Singing skill, the
+-- skill of the instrument in hand and that instrument's bonus (Minuet +1 and
+-- so on, which also adds 10% duration per point).  CHR does nothing for buffs.
+-- Debuff songs (Lullaby, Elegy, Threnody, Requiem, Finale) use CHR and Singing
+-- skill to land.  Ids, best first, from the Phoenix item tables.
+-- ---------------------------------------------------------------------------
+local SONG_INSTRUMENTS = {
+    minuet   = { 18342, 17369, 17846, 17344 },
+    madrigal = { 18342, 17375, 17845, 17348 },
+    march    = { 18342, 17853, 17349, 17835, 17836, 17367 },
+    minne    = { 18342, 17374, 17354, 17373 },
+    paeon    = { 18342, 17833, 17848, 17357 },
+    ballad   = { 18342 },
+    prelude  = { 18342, 17378, 17350 },
+    mambo    = { 18342, 17850, 17370, 17849, 17351 },
+    etude    = { 18342, 17834, 17376, 17359, 17355 },
+    carol    = { 18342, 17377, 17847, 17361 },
+    hymnus   = { 18342, 17840 },
+    mazurka  = { 18342, 17838 },
+    scherzo  = { 18342 },
+    requiem  = { 17852, 17832, 18342, 17379, 17362, 17346, 17372, 17844 },
+    lullaby  = { 18342, 17854, 17841, 17366 },
+    finale   = { 18342, 17839 },
+    elegy    = { 18342, 17371, 17352 },
+    threnody = { 17842, 18342, 17368, 17347 },
+    virelai  = { 18342, 17837, 17364 },
+};
+local WIND_INSTRUMENTS   = { 18342, 17853, 17835, 17836, 17367, 17379, 17854, 18338, 18339, 18340, 18341, 17852, 17838, 17362, 17832, 17849, 17850, 17361, 17377, 17847, 17851, 17350, 17378, 17352, 17371, 17843, 17349, 17348, 17375, 17845, 17346, 17351, 17370, 17366, 17347, 17368, 17344, 17369, 17846, 17345, 17372, 17844, 17365 };
+local STRING_INSTRUMENTS = { 17837, 17364, 17840, 17359, 17834, 17842, 17357, 17833, 17841, 17848, 17356, 17355, 17376, 17839, 17354, 17374, 17353, 17373 };
+local WIND_SKILL_GEAR = {
+    Head  = { 16096, 13923, 15254, 15081, 13922 },
+    Neck  = { 13161, 16278 },
+    Ear1  = { 15961, 14779, 14781 },
+    Body  = { 13804 },
+    Hands = { 14899, 13970, 14918, 15111 },
+    Ring  = { 15814, 15813 },
+    Back  = { 15473, 11534 },
+    Waist = { 15953 },
+    Legs  = { 15570, 15637, 14223 },
+    Feet  = { 11377, 11409, 28221 },
+};
+local STRING_SKILL_GEAR = {
+    Head  = { 16096, 13923, 15254, 15081, 13922 },
+    Neck  = { 13160 },
+    Ear1  = { 15961, 14779, 14780 },
+    Body  = { 14482, 12647, 13804 },
+    Hands = { 14899, 13970 },
+    Back  = { 15473, 16240 },
+    Feet  = { 15723, 28221, 11409, 15141, 15674 },
+};
+local SONG_DEBUFFS = { requiem = true, lullaby = true, finale = true, elegy = true, threnody = true, virelai = true };
+local SONG_STAFF        = { 17133 };          -- Chanter's Staff: Singing +4, CHR +6
+local SONG_STAFF_DEBUFF = { 17133, 17132 };   -- or Monster Signa: CHR +8
+local SKILL_STRING, SKILL_WIND = 41, 42;
+
+local function combatSkill(id)
+    local ok, value = pcall(function() return AshitaCore:GetMemoryManager():GetPlayer():GetCombatSkill(id):GetSkill(); end);
+    return ok and value or 0;
+end
+
+-- Everything for one song: instrument, skill pieces and, when it costs no TP,
+-- the staff.  Call it after the job's own CHR set.
+function Core.songSet(name)
+    local family;
+    for key in pairs(SONG_INSTRUMENTS) do
+        if (name:lower():find(key, 1, true)) then family = key; end
+    end
+    local debuff = SONG_DEBUFFS[family] == true;
+
+    local range, res = nil, nil;
+    if (family) then range, res = Core.bestOwned(SONG_INSTRUMENTS[family]); end
+    if (not range) then   -- no bonus instrument: the one you are better at, or the CHR one for debuffs
+        local first, second = WIND_INSTRUMENTS, STRING_INSTRUMENTS;
+        if (not debuff and combatSkill(SKILL_STRING) > combatSkill(SKILL_WIND)) then first, second = second, first; end
+        range, res = Core.bestOwned(first);
+        if (not range) then range, res = Core.bestOwned(second); end
+    end
+
+    local set = buildSet(res and res.Skill == SKILL_STRING and STRING_SKILL_GEAR or WIND_SKILL_GEAR);
+    set.Range = range;
+    local staff = Core.bestOwned(debuff and SONG_STAFF_DEBUFF or SONG_STAFF);
+    if (staff and borrowWeapon(staff)) then set.Main = staff; end
+    return set;
 end
 
 -- Stay in shooting gear between shots instead of swapping back every time.

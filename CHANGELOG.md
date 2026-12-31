@@ -1,5 +1,21 @@
 # Changelog
 
+## v3.11.0 - 2026-12-31
+
+### Added
+
+- **`Core.songSet`**: for every song, the best instrument you own with a
+  bonus for that song, plus singing and instrument skill gear. Without a
+  bonus instrument it uses the type you have more skill in.
+- BRD uses Chanter's Staff or Monster Signa for songs when that costs no
+  TP, and gets the old weapon back afterwards.
+
+### Fixed
+
+- BRD: Magic Finale used a horn instead of Military Harp (Finale +2), and
+  the instrument was picked by song type instead of by song bonus.
+- A borrowed weapon no longer waits forever when the old one is gone.
+
 ## v3.10.0 - 2026-12-31
 
 ### Added

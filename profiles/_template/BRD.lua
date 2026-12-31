@@ -19,23 +19,6 @@ local profile = {}; local sets = {}; profile.Sets = sets;
 local Sub  = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/subjob_features.lua');
 local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 
--- ---------------------------------------------------------------------------
--- Instrument table (era-appropriate; LAC skips missing items silently)
--- ---------------------------------------------------------------------------
--- Instrument table. Current level: BRD 8 -- using starter instruments.
-local Inst = {
-    -- NOTE: use the in-game resource short name, not the wiki long name.
-    -- LAC silently no-ops when the string doesn't match the client's item
-    -- name.  Verify names in-game with /check or the inventory tooltip.
-    Wind     = "Ryl.Spr. Horn",   -- Royal Spearman's Horn (lvl 20); March / Minuet / Madrigal
-    String   = "Military Harp",   -- lvl 45, +Singing +1 +String skill; Ballad / Paeon / Requiem
-    Lyre     = "Ryl.Spr. Horn",   -- Lullaby / fallback
-    -- (future upgrades, uncomment as acquired)
-    -- Wind    = "Faerie Piccolo",   -- lvl 50
-    -- String  = "Mary's Horn",      -- lvl ~50
-    -- Lyre    = "Angel Lyre",       -- lvl ~50
-};
-
 -- Runtime idle Range.
 --   Default rule: sub /PUP -> Animator (for pet-ability use),
 --                 anything else -> Ryl.Spr. Horn (song-safe).
@@ -136,8 +119,8 @@ sets.Midcast = {
     Default = { Head="Bard's Roundlet", Body="Bard's Jstcorps" },
 
     -- Per-skill (spell.Skill): CHR + Singing skill drive song potency per
-    -- Phoenix bard.lua; Core.STAT_CHR is the full ERA-75 kit.  Per-song-type
-    -- gear (SongWind/String/Lyre) layered on top in HandleMidcast.
+    -- Phoenix bard.lua; Core.STAT_CHR is the full ERA-75 kit.  The
+    -- instrument and skill pieces are added in HandleMidcast.
     ['Singing']            = Core.STAT_CHR,
     ['Enfeebling Magic']   = Core.layer(Core.STAT_INT, {
         Neck="Uggalepih Pendant", Head="Walahra Turban",
@@ -191,60 +174,8 @@ sets.JA = {
     ["Pianissimo"]   = {},
 };
 
--- ---------------------------------------------------------------------------
--- Per-song-type classification (Mirdain-style)
--- ---------------------------------------------------------------------------
--- Phoenix bard songs read CHR + Singing skill + instrument skill for
--- potency, and apply song status with a fixed duration that's
--- multiplied by SV / Troubadour / Soul Voice merits / song-dur gear.
--- We classify each song by family so midcast can pick the right overlay:
---   wind   : Wind-instrument songs (March/Minuet/Madrigal/Mambo/Prelude/Scherzo)
---   string : String-instrument songs (Ballad/Paeon/Requiem/Threnody/Elegy/Dirge)
---   singing: Pianissimo'd or other (defaults to Lyre instrument)
-local function songType(name)
-    if (name:contains('March') or name:contains('Minuet') or name:contains('Madrigal')
-        or name:contains('Mambo') or name:contains('Prelude') or name:contains('Scherzo')) then
-        return 'wind';
-    elseif (name:contains('Ballad') or name:contains('Paeon') or name:contains('Requiem')
-            or name:contains('Threnody') or name:contains('Elegy') or name:contains('Dirge')) then
-        return 'string';
-    end
-    return 'lyre';
-end
-
-local function instrumentForSong(name)
-    local t = songType(name);
-    if (t == 'wind')   then return Inst.Wind;   end
-    if (t == 'string') then return Inst.String; end
-    return Inst.Lyre;
-end
-
--- Extra per-song-type gear overlay on top of sets.Midcast.Singing.
--- Phoenix routes Threnody through the MACC path (it enfeebles), so MACC
--- gear pays; Ballad/Paeon potency reads CHR + Singing skill only;
--- Minuet/Madrigal potency scales with CHR + wind instrument skill.
--- Per-song-type stacking on top of Midcast.Singing.  Era-75 has few pieces
--- that boost ONE instrument skill without boosting the others, so these
--- overlays are mostly empty by design -- the dominant era-75 pieces
--- (Chanter's Torque, Bard's AF, Corsette +1) are already in STAT_CHR.
--- Fill these in if you acquire song-type-specific gear (e.g., post-era
--- Fili / Aoidos pieces -- they'd be POST and need adding to era_gear_audit).
-sets.Midcast['SongWind']   = {};
-sets.Midcast['SongString'] = {};
-sets.Midcast['SongLyre']   = {};
-
--- Threnody / Elegy / Requiem need MACC to land their debuff portion.
--- These are strings mechanically but the MACC overlay is more valuable
--- than the duration bump.  Overlay wins by being applied later.
-local function isDebuffSong(name)
-    return name:contains('Threnody') or name:contains('Elegy')
-        or name:contains('Requiem')  or name:contains('Lullaby');
-end
-sets.Midcast['SongDebuff'] = {
-    Neck="Uggalepih Pendant",     -- MACC+ (full-potency ignores MP% gate on MACC mod)
-    Head="Walahra Turban",
-    Ring1="Snow Ring",             -- INT (helps enfeeble roll)
-};
+-- Songs: sets.Midcast.Singing (CHR) first, then Core.songSet picks the best
+-- instrument you own for that song and any singing or instrument skill gear.
 
 -- ---------------------------------------------------------------------------
 -- Load / Unload
@@ -311,21 +242,9 @@ end
 profile.HandleMidcast = function()
     local sp = gData.GetAction();
     gFunc.EquipSet(Core.resolveMidcast(sets, sp));
-    -- Song-specific layering on top of sets.Midcast.Singing:
     if (sp.Skill == 'Singing') then
-        -- 1. Per-song-family skill/potency gear.
-        local t = songType(sp.Name);
-        if     (t == 'wind')   then gFunc.EquipSet(sets.Midcast['SongWind']);
-        elseif (t == 'string') then gFunc.EquipSet(sets.Midcast['SongString']);
-        else                        gFunc.EquipSet(sets.Midcast['SongLyre']);
-        end
-        -- 2. Debuff songs want MACC over duration.  Overlays last -> wins.
-        if (isDebuffSong(sp.Name)) then
-            gFunc.EquipSet(sets.Midcast['SongDebuff']);
-        end
-        -- 3. Instrument swap.
-        gFunc.EquipSet({ Range = instrumentForSong(sp.Name) });
-        -- 4. Movement overlay (Rutter Sabatons) -- songs are mobile-safe
+        gFunc.EquipSet(Core.songSet(sp.Name));
+        -- Movement overlay -- songs are mobile-safe
         -- but you often cast during travel; keep movement feet.
         local okP, ply = pcall(function() return gData.GetPlayer(); end);
         if (okP and ply and ply.IsMoving and sets.Movement) then
