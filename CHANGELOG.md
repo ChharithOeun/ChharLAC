@@ -1,5 +1,16 @@
 # Changelog
 
+## v3.8.0 - 2026-12-31
+
+### Added
+
+- **`sets.Weapons`** (optional): best Main, Sub and Range for the current
+  level, so level sync is covered. Never changes during a fight, and Sub
+  needs Dual Wield. Equip a weapon yourself and yours stays until
+  `/lac fwd weapons`.
+- **Shooting stance.** Ranged gear stays on for 20 seconds after a shot
+  instead of swapping back to idle between shots.
+
 ## v3.7.0 - 2026-12-31
 
 ### Added

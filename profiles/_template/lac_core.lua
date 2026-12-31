@@ -2090,6 +2090,7 @@ end
 -- in-game equip set), that slot is left alone until you start moving or
 -- finish using that item, so warp and dispense gear can charge up.
 -- ---------------------------------------------------------------------------
+Core.ownWeapons = false;
 local _held = {};   -- engine slot (1-16) -> { id = item id, still = bool, used = bool }
 
 local function holdSlot(slot, container, index)
@@ -2109,6 +2110,7 @@ local function holdSlot(slot, container, index)
             return;
         end
     end
+    if (slot <= 3) then Core.ownWeapons = true; end   -- your weapon choice wins over sets.Weapons
     _held[slot] = { id = id, still = false, used = false };
     gState.Disabled[slot] = true;
     local res = (id > 0) and AshitaCore:GetResourceManager():GetItemById(id) or nil;
@@ -2117,6 +2119,7 @@ local function holdSlot(slot, container, index)
 end
 
 local function releaseSlot(slot)
+    if (_held[slot] and _held[slot].used) then Core.ownWeapons = false; end   -- warp staff and the like are done
     _held[slot] = nil;
     gState.Disabled[slot] = false;
 end
@@ -2338,10 +2341,51 @@ local function dropWeapons(set)
 end
 
 -- ---------------------------------------------------------------------------
+-- sets.Weapons: best weapon for the current level, only out of combat because
+-- changing one resets TP.  Sub needs Dual Wield unless it is a shield job.
+-- ---------------------------------------------------------------------------
+local function hasDualWield()
+    local player = gData.GetPlayer();
+    return (player.MainJob == 'NIN' and player.MainJobSync >= 10)
+        or (player.SubJob == 'NIN' and player.SubJobSync >= 10);
+end
+
+local function equipWeapons(sets)
+    if (not sets.Weapons or Core.ownWeapons) then return; end
+    local set = Core.layer(sets.Weapons);
+    if (not hasDualWield()) then set.Sub = nil; end
+    local range = gData.GetEquipment().Range;
+    if (range and range.Resource and range.Resource.Skill == SKILL_FISHING) then set.Range = nil; end
+    gFunc.EquipSet(set);
+end
+
+local function handleWeaponsCmd(args)
+    if ((args[1] or ''):lower() ~= 'weapons') then return false; end
+    Core.ownWeapons = false;
+    Core.echo('weapons: automatic');
+    return true;
+end
+
+local _weaponsOrigHandle = Core.handleCommand;
+Core.handleCommand = function(args)
+    if (handleWeaponsCmd(args)) then return true; end
+    return _weaponsOrigHandle(args);
+end
+
+-- Stay in shooting gear between shots instead of swapping back every time.
+local SHOOTING_STANCE = 20;   -- seconds after the last shot
+Core._shotAt = nil;
+
+-- ---------------------------------------------------------------------------
 -- Wire it all into a job profile.
 -- ---------------------------------------------------------------------------
 function Core.install(profile, sets)
-    local ownsMidshot = (type(profile.HandleMidshot) == 'function');
+    local jobMidshot  = profile.HandleMidshot;
+    local ownsMidshot = (type(jobMidshot) == 'function');
+    local function shotGear()
+        if (ownsMidshot) then jobMidshot(); end
+        gFunc.EquipSet(Core.rangedOverlay(sets, ownsMidshot));
+    end
     dropWeapons(sets.TP);
     dropWeapons(sets.WS);
 
@@ -2387,6 +2431,10 @@ function Core.install(profile, sets)
         end
         local player  = gData.GetPlayer();
         local mounted = Core.buffActive(BUFF_MOUNTED);
+        if (player.Status == 'Idle') then
+            if (not Core._throwAt and not gState.ForceSet) then equipWeapons(sets); end
+            if (Core._shotAt and os.clock() - Core._shotAt < SHOOTING_STANCE and weaponKind()) then shotGear(); end
+        end
         if (player.IsMoving and player.Status ~= 'Engaged' and not mounted) then
             local speed, inCity = Core.speedSet();
             gFunc.EquipSet(speed);
@@ -2421,9 +2469,10 @@ function Core.install(profile, sets)
         if (ja and ja.Name == 'Spectral Jig') then gFunc.EquipSet(Core.OVERLAY_SNEAK); end
     end);
 
-    after('HandleMidshot', function()
-        gFunc.EquipSet(Core.rangedOverlay(sets, ownsMidshot));
-    end);
+    profile.HandleMidshot = function()
+        shotGear();
+        Core._shotAt = os.clock();
+    end
 end
 
 return Core;
