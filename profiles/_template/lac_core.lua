@@ -209,13 +209,10 @@ function Core.resolveIdle(sets, restMode)
     if (okP and ply and ply.IsMoving and sets.Movement) then
         set = Core.layer(set, sets.Movement);
     end
-    -- Resting overlay: job-defined sets.Resting wins; otherwise fall back
-    -- to Core.REST_MP or Core.REST_HP template per the restMode hint.
+    -- Resting: job-defined sets.Resting.  Recovery gear you own is added
+    -- on top for every job by Core.install.
     if (okP and ply and tostring(ply.Status or '') == 'Resting') then
-        local overlay = sets.Resting
-            or (restMode == 'mp' and Core.REST_MP)
-            or Core.REST_HP;
-        if (overlay) then set = Core.layer(set, overlay); end
+        set = Core.layerWorn(set, sets.Resting);
     end
     -- Auto-ranged protection: when rng-spam is on, jobs that set a melee
     -- Ammo (Fire Bomblet / proc items) would otherwise clobber our arrows/
@@ -1284,83 +1281,11 @@ Core.handleCommand = function(args)
 end
 
 -- ===========================================================================
--- Resting gear sets (era-75 ToAU-accurate, added 2026-11-30).
--- Mages / MP-dependent jobs get MP+ and "MP recovered while healing" gear.
--- Melee / HP-only jobs get HP+ and "HP recovered while healing" gear.
--- LAC silently skips missing items so aspirational slots are safe.
---
--- Mode-select per job:
---   Core.applyResting(sets, 'mp')  -- WHM, BLM, RDM, BLU, SCH, SMN, BRD, DRK, PLD
---   Core.applyResting(sets, 'hp')  -- WAR, MNK, SAM, THF, DRG, DNC, COR, BST, RNG, PUP
---   NIN falls back to HP (ninjutsu MP is minor; HP matters more)
--- If the job defined its own sets.Resting it wins -- Core templates are
--- used only when sets.Resting is nil.
+-- sets.Resting: a job's own pieces while resting.  HP and MP recovery gear is
+-- found and added for every job in Core.install, see REST_MP_GEAR below.
 -- ===========================================================================
-
--- ---------------------------------------------------------------------------
--- MP-rest template (era 75)
--- ---------------------------------------------------------------------------
--- All items verified era-75 obtainable:
---   Relaxing Earring  (lvl 25) - MP recovered while healing +1
---   Melody Earring +1 (lvl 60) - MP recovered while healing +2
---   Serket Ring       (lvl 72, Serket NM) - MP recovered while healing +2
---   Penitent's Rope   (lvl 50, WHM AF2)   - MP recovered while healing +2
---   Rostrum Pumps     (lvl 71, Divine Might) - MP+1 AND HP+1 while healing
---   Errant set        (lvl 20-54) - MP+15/25/10/20
---   Devotee's Mitts   (lvl 50) - MP+15
---   Dalmatica         (lvl 73, Dynamis-San d'Oria) - Refresh (idle tick)
---   Scholar's Mortarboard (lvl 60 SCH AF) - MP recovered while healing +3
---   Tamas Ring        (lvl 28) - INT/MND/CHR+5 (all stats, MP flavor)
-Core.REST_MP = {
-    Head  = "Errant Hat",            -- MP+15
-    Neck  = "Promise Badge",         -- HP/MP (fallback: your current Uggalepih)
-    Ear1  = "Relaxing Earring",      -- MP recovered while healing +1
-    Ear2  = "Melody Earring +1",     -- MP recovered while healing +2
-    Body  = "Errant Houppelande",    -- MP+25  (Dalmatica wins if you want idle refresh)
-    Hands = "Devotee's Mitts",       -- MP+15
-    Ring1 = "Serket Ring",           -- MP recovered while healing +2
-    Ring2 = "Tamas Ring",            -- INT/MND/CHR+5
-    Back  = "Astral Cape",           -- MP+7
-    Waist = "Penitent's Rope",       -- MP recovered while healing +2
-    Legs  = "Errant Slops",          -- MP+20
-    Feet  = "Rostrum Pumps",         -- MP+1 while healing (also HP+1)
-};
-
--- ---------------------------------------------------------------------------
--- HP-rest template (era 75)
--- ---------------------------------------------------------------------------
---   Beetle Earring +1 (lvl 7)  - HP recovered while healing +2
---   Jelly Ring        (lvl 38) - HP recovered while healing +2
---   Bounding Boots    (lvl 55) - HP recovered while healing +1
---   Rostrum Pumps     (lvl 71) - HP+1 while healing (shared with MP set)
---   Powerful Rope     (lvl 27) - HP+15
---   Chivalrous Chain  (lvl 50) - HP+15 Enmity+5
---   Beater's set      (lvl 50+) - straight HP+
-Core.REST_HP = {
-    Head  = "Empress Hairpin",       -- DEX+3 HP+ (replace with Beater's Mask if owned)
-    Neck  = "Chivalrous Chain",      -- HP+15 Enmity
-    Ear1  = "Beetle Earring +1",     -- HP recovered while healing +2
-    Ear2  = "Beetle Earring +1",     -- HP recovered while healing +2 (dual)
-    Body  = "Beater's Harness",      -- HP+ (era melee body fallback)
-    Hands = "Beetle Mittens",        -- HP+
-    Ring1 = "Jelly Ring",            -- HP recovered while healing +2
-    Ring2 = "Jelly Ring",            -- dual for doubled rest proc
-    Back  = "Traveler's Mantle",     -- HP+ (era-available)
-    Waist = "Powerful Rope",         -- HP+15
-    Legs  = "Beetle Subligar",       -- HP+ (era-available)
-    Feet  = "Bounding Boots",        -- HP+1 while healing, DEX+3
-};
-
--- Apply the appropriate resting overlay.  Called from HandleDefault:
---   if (gData.GetPlayer().Status == 'Resting') then Core.applyResting(sets, 'mp'); end
--- Priority:
---   1. sets.Resting if the job defined one (wins outright)
---   2. Core.REST_MP or Core.REST_HP based on mode arg
 function Core.applyResting(sets, mode)
-    local overlay = (sets and sets.Resting)
-        or (mode == 'mp' and Core.REST_MP)
-        or Core.REST_HP;
-    gFunc.EquipSet(overlay);
+    if (sets and sets.Resting) then gFunc.EquipSet(sets.Resting); end
 end
 
 -- ===========================================================================
@@ -1377,7 +1302,7 @@ end
 
 -- +MND / Cure Potency set (healing magic)
 --   Phalaina Locket   (ENM-72)  Cure Potency +5%
---   Melody Earring +1 (lvl 60)  MND+ (also MP-while-healing covered in REST_MP)
+--   Melody Earring +1 (lvl 60)  MND+
 --   Magnetic Earring  (lvl 45)  MND+3
 --   Alb Cornette      (lvl 50)  MND+3 CHR+3 Enhancing skill +2
 --   Cleric's Mitts    (lvl 54)  MND+3 Healing skill +2 (AF)
@@ -2110,6 +2035,7 @@ local function holdSlot(slot, container, index)
             return;
         end
     end
+    if (slot <= 2) then Core._restWeapons = nil; end
     if (slot <= 3) then Core.ownWeapons = true; end   -- your weapon choice wins over sets.Weapons
     _held[slot] = { id = id, still = false, used = false };
     gState.Disabled[slot] = true;
@@ -2117,6 +2043,8 @@ local function holdSlot(slot, container, index)
     Core.echo('Holding %s (%s) until you move or use it.',
         res and res.Name[1]:gsub('%z.*$', '') or 'empty slot', gData.Constants.EquipSlotNames[slot]);
 end
+
+function Core.weaponHeld() return _held[1] ~= nil or _held[2] ~= nil; end
 
 local function releaseSlot(slot)
     if (_held[slot] and _held[slot].used) then Core.ownWeapons = false; end   -- warp staff and the like are done
@@ -2372,6 +2300,84 @@ Core.handleCommand = function(args)
     return _weaponsOrigHandle(args);
 end
 
+-- ---------------------------------------------------------------------------
+-- Resting: "HP/MP recovered while healing" gear you own, on every job.
+-- Per tick on Phoenix: MP = 12 + 1 per earlier tick + gear.  HP = 10 + gear,
+-- and more by level and max HP while Signet is on.
+-- Ids, best first, from the Phoenix item tables.
+-- ---------------------------------------------------------------------------
+local REST_MP_GEAR = {
+    Main  = { 17559, 17560, 18632, 18633, 18594, 18584, 18610, 18394, 18585, 17578, },
+    Head  = { 11473, 15260, 16082, 16156, 16108, 16144, 16145, 16066, 16143, 16081, 16064, 15227, 15228, },
+    Neck  = { 16283, 15538, 16264, 15525, 16276, 16263, 13172, },
+    Ear1  = { 14792, 14763, 15971, 15980, 15978, 15963, },
+    Body  = { 11283, 14381, 14380, 14527, 11304, 14475, 14476, 14477, 14487, 11349, 11348, 11341, 14587,
+        14424, 14427, 11340, 11291, },
+    Hands = { 15022, 14952, 14924, 14948, },
+    Ring  = { 15805, 15806, },
+    Back  = { 15494, },
+    Waist = { 15873, 15908, 15872, 15906, 15907, 15295, 15905, 15433, },
+    Legs  = { 12246, 12247, 12248, 15606, 16342, 15405, 15381, 15595, 15564, },
+    Feet  = { 15337, 11369, 15333, 11366, 15735, 15680, 11377, 15361, 15701, 15354, 15355, },
+};
+local REST_HP_GEAR = {
+    Main  = { 17594, 17570, 18860, 17569, 17596, 18585, 18858, },
+    Head  = { 16062, 16144, 16145, 15225, 15226, },
+    Neck  = { 15525, 16276, 13172, },
+    Ear1  = { 14791, 15970, 15980, },
+    Body  = { 15088, 14501, 14530, 13806, 13807, 11291, },
+    Hands = { 15000, 14068, 14069, },
+    Ring  = { 15801, 15802, },
+    Back  = { 15478, },
+    Waist = { 15873, 15295, 15893, 15890, },
+    Legs  = { 15588, 15125, 15561, 14290, 14291, 15384, },
+    Feet  = { 15691, 15361, 14169, 14170, 15688, },
+};
+local WIZARDS_MANTLE = { 13662 };   -- only counts with a BLM subjob
+local REST_SWAP_TP   = 300;         -- weapons are left alone above this TP
+
+Core._restWeapons = nil;   -- { Main, Sub, rest } while a resting weapon is out
+
+local function restingGear()
+    local player  = gData.GetPlayer();
+    local needsMP = player.MaxMP > 0 and player.MPP < 100;
+    local mpSet, hpSet = buildSet(REST_MP_GEAR), buildSet(REST_HP_GEAR);
+    if (player.SubJob == 'BLM' and not mpSet.Back) then mpSet.Back = Core.bestOwned(WIZARDS_MANTLE); end
+
+    if (not Core._restWeapons and player.TP < REST_SWAP_TP and not Core.weaponHeld()) then
+        local first, second = hpSet.Main, mpSet.Main;
+        if (needsMP and player.MPP <= player.HPP) then first, second = mpSet.Main, hpSet.Main; end
+        local worn = gData.GetEquipment();
+        Core._restWeapons = {
+            Main = worn.Main and worn.Main.Name or 'remove',
+            Sub  = worn.Sub and worn.Sub.Name or 'remove',
+            rest = first or second,
+        };
+    end
+    local rest = Core._restWeapons and Core._restWeapons.rest or nil;
+    mpSet.Main, hpSet.Main = nil, nil;
+    local set = needsMP and Core.layer(hpSet, mpSet) or Core.layer(mpSet, hpSet);
+    set.Main = rest;
+    gFunc.EquipSet(set);
+end
+
+-- Back on your feet: put your own weapons back.
+local function restoreWeapons(sets)
+    if (not Core._restWeapons) then return; end
+    if (sets.Weapons and not Core.ownWeapons and gData.GetPlayer().Status == 'Idle') then   -- picked automatically anyway
+        Core._restWeapons = nil;
+        return;
+    end
+    local worn = gData.GetEquipment();
+    local main = worn.Main and worn.Main.Name or 'remove';
+    local sub  = worn.Sub and worn.Sub.Name or 'remove';
+    if (not Core._restWeapons.rest or (main == Core._restWeapons.Main and sub == Core._restWeapons.Sub)) then
+        Core._restWeapons = nil;
+        return;
+    end
+    gFunc.EquipSet({ Main = Core._restWeapons.Main, Sub = Core._restWeapons.Sub });
+end
+
 -- Stay in shooting gear between shots instead of swapping back every time.
 local SHOOTING_STANCE = 20;   -- seconds after the last shot
 Core._shotAt = nil;
@@ -2431,6 +2437,7 @@ function Core.install(profile, sets)
         end
         local player  = gData.GetPlayer();
         local mounted = Core.buffActive(BUFF_MOUNTED);
+        if (player.Status == 'Resting') then restingGear(); else restoreWeapons(sets); end
         if (player.Status == 'Idle') then
             if (not Core._throwAt and not gState.ForceSet) then equipWeapons(sets); end
             if (Core._shotAt and os.clock() - Core._shotAt < SHOOTING_STANCE and weaponKind()) then shotGear(); end

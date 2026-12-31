@@ -1,5 +1,21 @@
 # Changelog
 
+## v3.9.0 - 2026-12-31
+
+### Added
+
+- **Resting gear on every job.** Any "HP/MP recovered while healing" piece
+  you own goes on when you rest, MP first when you are missing MP. The
+  lists come from the Phoenix item tables.
+- **Resting staff.** With under 300 TP, a recovery weapon (Dark Staff,
+  Gelong Staff, Pilgrim's Wand and others) is used while resting, and your
+  own weapons come back when you stand up or start fighting.
+
+### Removed
+
+- The old `Core.REST_MP` and `Core.REST_HP` templates, which listed pieces
+  with no resting bonus.
+
 ## v3.8.0 - 2026-12-31
 
 ### Added
