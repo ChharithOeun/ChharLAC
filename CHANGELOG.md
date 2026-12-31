@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.7.0 - 2026-12-31
+
+### Added
+
+- **Fishing gear** goes on by itself while a fishing rod is equipped
+  (Angler's, Fisherman's, Waders, Fisher's Torque).
+- **Chocobo rental gear** (Rider's, Chocobo, Orange Race Silks) goes on
+  when you target a stable keeper. Riding time only counts at the moment
+  you rent, not while riding.
+
 ## v3.6.0 - 2026-12-31
 
 ### Added

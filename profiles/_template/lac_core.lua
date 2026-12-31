@@ -2247,6 +2247,42 @@ function Core.speedSet()
 end
 
 -- ---------------------------------------------------------------------------
+-- Fishing: while a rod is equipped, wear every fishing skill piece you own.
+-- Chocobo rental: riding time gear only counts at the moment you rent, so it
+-- goes on when you target a stable keeper, not while riding.
+-- Ids, best first.
+-- ---------------------------------------------------------------------------
+local FISHING_GEAR = {
+    Neck  = { 10925 },                      -- Fisher's Torque
+    Body  = { 11337, 13809, 13808 },        -- Fisherman's Smock, Angler's, Fisherman's
+    Hands = { 14071, 14070 },
+    Legs  = { 14293, 14292 },
+    Feet  = { 14195, 14172, 14171 },        -- Waders, Angler's, Fisherman's
+};
+local RENTAL_GEAR = {
+    Neck  = { 10924 },                      -- Chocobo Torque
+    Body  = { 11321, 13811, 13810 },        -- Orange Race Silks, Rider's, Chocobo
+    Hands = { 14073, 14072 },
+    Legs  = { 14295, 14294 },
+    Feet  = { 14174, 14173 },
+};
+local SKILL_FISHING = 48;
+local STABLE_KEEPERS = {
+    Amimi=1, Audee=1, Azette=1, Caffie=1, Camereine=1, Chauxnatte=1, Coumaine=1, Couvoullie=1,
+    Dahaaba=1, Emoussine=1, Eulaclaire=1, Eulaphe=1, Fephita=1, Guinavie=1, Helmyre=1, Lidaise=1,
+    Mairee=1, Marilleune=1, Melina=1, Meuneille=1, Milloure=1, Narsha=1, Orlaine=1, Paurelde=1,
+    Plaiaude=1, Pucotte=1, Quelle=1, Sariale=1, Tielleque=1, Watisa=1, Yasmina=1,
+};
+
+local function situationSet()
+    local range = gData.GetEquipment().Range;
+    if (range and range.Resource and range.Resource.Skill == SKILL_FISHING) then return buildSet(FISHING_GEAR); end
+    local target = gData.GetTarget();
+    if (target and STABLE_KEEPERS[target.Name] and target.Distance < 10) then return buildSet(RENTAL_GEAR); end
+    return nil;
+end
+
+-- ---------------------------------------------------------------------------
 -- /lac fwd mygear: write every equippable item you own to
 -- config/addons/luashitacast/my_gear.tsv.  Local file, never in the repo.
 -- ---------------------------------------------------------------------------
@@ -2355,6 +2391,10 @@ function Core.install(profile, sets)
             local speed, inCity = Core.speedSet();
             gFunc.EquipSet(speed);
             if (inCity and sets.MovementTown) then gFunc.EquipSet(sets.MovementTown); end
+        end
+        if (player.Status ~= 'Engaged') then
+            local situation = situationSet();
+            if (situation) then gFunc.EquipSet(situation); end
         end
         if (sets.Costume and player.Status ~= 'Engaged'
             and (Core.buffActive(BUFF_COSTUME) or Core.buffActive(BUFF_COSTUME2))) then
