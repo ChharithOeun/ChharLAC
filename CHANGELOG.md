@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.4.1 - 2026-12-30
+
+### Fixed
+
+- Sets now follow your synced or capped level instead of your real one.
+  Phoenix lets you wear gear above a level sync or battlefield cap, but
+  cuts its stats to almost nothing, so gear at or below the cap is used.
+
 ## v3.4.0 - 2026-12-30
 
 ### Added

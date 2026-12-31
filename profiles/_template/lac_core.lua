@@ -1856,8 +1856,9 @@ local _wear, _wearKey = nil, nil;
 local function wearableItems()
     local player = AshitaCore:GetMemoryManager():GetPlayer();
     local job    = player:GetMainJob();
+    -- Synced or capped level, not the real one.  Phoenix lets you wear gear
+    -- above a sync or cap, but its stats are cut to almost nothing.
     local level  = player:GetMainJobLevel();
-    if (gSettings.AllowSyncEquip ~= false) then level = player:GetJobLevel(job); end   -- same rule as the engine
     local owned = ownedItems();
     local key   = string.format('%d/%d/%s', job, level, tostring(_ownedAt));
     if (_wearKey == key) then return _wear; end
