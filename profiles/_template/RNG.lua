@@ -518,11 +518,7 @@ end
 
 profile.HandleWeaponskill = function()
     local ws = gData.GetAction().Name;
-    if (sets.WS[ws]) then
-        gFunc.EquipSet(sets.WS[ws]);
-    else
-        gFunc.EquipSet(Core.resolveWS(sets, ws));
-    end
+    gFunc.EquipSet(Core.resolveWS(sets, ws));
 end
 
 profile.HandleAbility = function()

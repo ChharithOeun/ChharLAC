@@ -263,7 +263,7 @@ function Core.resolveWS(sets, wsName)
         -- Prefer job-local per-stat overlay; fall back to Core.WS_<stat>
         -- template so jobs that don't customize still get era-75 gear.
         -- sets.WS['STR+DEX'], else the template for its main stat.
-        local overlay = sets.WS[dStat] or Core['WS_' .. dStat] or Core['WS_' .. dStat:match('^%a+')];
+        local overlay = sets.WS[dStat] or Core['WS_' .. dStat] or Core['WS_' .. dStat:gsub('^RANGED%+', ''):match('^%a+')];
         if (overlay) then table.insert(layers, overlay); end
     end
     -- A name that just points at Default adds nothing over the stat set.
@@ -287,7 +287,7 @@ function Core.resolveWS(sets, wsName)
     -- the obi applies to the magic portion exactly like on a spell.
     local wsElem = Core._WS_ELEMENT and Core._WS_ELEMENT[wsName];
     if (wsElem and Core.elementMatchesEnv(wsElem)) then
-        merged = Core.layer(merged, Core.elementOverlay(wsElem));
+        merged = Core.layerWorn(merged, Core.elementOverlay(wsElem));
     end
     return merged;
 end
@@ -450,20 +450,14 @@ Core._ELEMENT_BY_DAY = {
     [0]='Fire',    [1]='Earth',   [2]='Water',   [3]='Wind',
     [4]='Ice',     [5]='Lightning',[6]='Light',  [7]='Dark',
 };
-function Core.dayElement()
-    local ok, env = pcall(function() return gData.GetEnvironment(); end);
-    if (not ok or not env) then return nil; end
-    return Core._ELEMENT_BY_DAY[env.DayElement or env.Day] or nil;
+-- The engine reports both as names ("Fire", "Thunder", "None").
+local function elementName(value)
+    if (value == nil or value == 'None' or value == 'Unknown') then return nil; end
+    if (value == 'Thunder') then return 'Lightning'; end
+    return value;
 end
-function Core.weatherElement()
-    local ok, env = pcall(function() return gData.GetEnvironment(); end);
-    if (not ok or not env) then return nil; end
-    local w = env.WeatherElement or env.Weather;
-    if (type(w) ~= 'number') then return nil; end
-    -- WeatherElement 0=None; subtract 1 to align with day indices on Phoenix.
-    if (w == 0) then return nil; end
-    return Core._ELEMENT_BY_DAY[(w - 1) % 8];
-end
+function Core.dayElement()     return elementName(gData.GetEnvironment().DayElement); end
+function Core.weatherElement() return elementName(gData.GetEnvironment().WeatherElement); end
 
 -- ---------------------------------------------------------------------------
 -- WS stat routing
@@ -482,19 +476,20 @@ end
 -- doPhysicalWeaponskill then adds calculateHybridMagicDamage.
 -- Generated from scripts/actions/weaponskills/*.lua.  Keys are the name in
 -- lower case with letters only.  "STR+DEX" means both count, biggest first;
--- NONE means no stat bonus (accuracy and attack only).
+-- NONE means no stat bonus (accuracy and attack only).  RANGED+... are the
+-- bow and gun weaponskills, which need ranged accuracy instead of melee.
 Core._WS_DSTAT = {
-    bladehi="AGI", blastshot="AGI", detonator="AGI", geirskogul="AGI", heavyshot="AGI", hotshot="AGI",
-    leadensalute="AGI", numbingshot="AGI", slugshot="AGI", snipershot="AGI", splitshot="AGI",
+    bladehi="AGI", blastshot="RANGED+AGI", detonator="RANGED+AGI", geirskogul="AGI", heavyshot="RANGED+AGI", hotshot="RANGED+AGI",
+    leadensalute="AGI", numbingshot="RANGED+AGI", slugshot="RANGED+AGI", snipershot="RANGED+AGI", splitshot="RANGED+AGI",
     trueflight="AGI", wildfire="AGI",
     catastrophe="AGI+INT",
-    archingarrow="AGI+STR", blastarrow="AGI+STR", dullingarrow="AGI+STR", empyrealarrow="AGI+STR",
-    flamingarrow="AGI+STR", piercingarrow="AGI+STR", sidewinder="AGI+STR",
+    archingarrow="RANGED+AGI+STR", blastarrow="RANGED+AGI+STR", dullingarrow="RANGED+AGI+STR", empyrealarrow="RANGED+AGI+STR",
+    flamingarrow="RANGED+AGI+STR", piercingarrow="RANGED+AGI+STR", sidewinder="RANGED+AGI+STR",
     gateoftartarus="CHR", primalrend="CHR", shadowstitch="CHR", tachiageha="CHR",
     dancingedge="CHR+DEX", mordantrime="CHR+DEX",
     blademetsu="DEX", boraaxe="DEX", chantducygne="DEX", dimidiation="DEX", evisceration="DEX",
-    jishnusradiance="DEX", mandalicstab="DEX", onslaught="DEX", rudrasstorm="DEX", sharkbite="DEX",
-    coronach="DEX+AGI", ruthlessstroke="DEX+AGI",
+    jishnusradiance="RANGED+DEX", mandalicstab="DEX", onslaught="DEX", rudrasstorm="DEX", sharkbite="DEX",
+    coronach="RANGED+AGI+DEX", ruthlessstroke="DEX+AGI",
     aeolianedge="DEX+INT", bladeyu="DEX+INT", cyclone="DEX+INT", gustslash="DEX+INT",
     pyrrhickleos="DEX+STR",
     vidohunir="INT",
@@ -503,8 +498,8 @@ Core._WS_DSTAT = {
     scourge="MND+CHR",
     blackhalo="MND+STR", deathblossom="MND+STR", mysticboon="MND+STR", retribution="MND+STR",
     sanguineblade="MND+STR", savageblade="MND+STR",
-    apexarrow="NONE", bladeshun="NONE", dagan="NONE", energydrain="NONE", energysteal="NONE",
-    entropy="NONE", exenterator="NONE", knightsofrotund="NONE", laststand="NONE", moonlight="NONE",
+    apexarrow="RANGED", bladeshun="NONE", dagan="NONE", energydrain="NONE", energysteal="NONE",
+    entropy="NONE", exenterator="NONE", knightsofrotund="NONE", laststand="RANGED", moonlight="NONE",
     myrkr="NONE", realmrazer="NONE", requiescat="NONE", resolution="NONE", ruinator="NONE",
     shattersoul="NONE", shijinspiral="NONE", spiritswithin="NONE", starburst="NONE", stardiver="NONE",
     starlight="NONE", sunburst="NONE", tachishoha="NONE", tartarustorpor="NONE", upheaval="NONE",
@@ -514,13 +509,13 @@ Core._WS_DSTAT = {
     galeaxe="STR", gloryslash="STR", hardslash="STR", heavyswing="STR", impulsedrive="STR",
     irontempest="STR", keenedge="STR", kingsjustice="STR", legsweep="STR", mercystroke="STR",
     metatrontorment="STR", mistralaxe="STR", ragingaxe="STR", ragingrush="STR", rampage="STR",
-    refulgentarrow="STR", shellcrusher="STR", skewer="STR", skullbreaker="STR", slice="STR",
+    refulgentarrow="RANGED+STR", shellcrusher="STR", skewer="STR", skullbreaker="STR", slice="STR",
     smashaxe="STR", spinningattack="STR", spinningaxe="STR", spinningscythe="STR", sturmwind="STR",
     tachienpi="STR", tachifudo="STR", tachigekko="STR", tachigoten="STR", tachihobaku="STR",
     tachijinpu="STR", tachikagero="STR", tachikaiten="STR", tachikasha="STR", tachirana="STR",
     tachisuikawari="STR", tachiyukikaze="STR", truestrike="STR", ukkosfury="STR", victorysmite="STR",
     vorpalblade="STR", vorpalscythe="STR", wheelingthrust="STR",
-    namasarrow="STR+AGI", sicklemoon="STR+AGI", vorpalthrust="STR+AGI",
+    namasarrow="RANGED+AGI+STR", sicklemoon="STR+AGI", vorpalthrust="STR+AGI",
     backhandblow="STR+DEX", bladejin="STR+DEX", bladeku="STR+DEX", bladeretsu="STR+DEX",
     bladerin="STR+DEX", bladeten="STR+DEX", combo="STR+DEX", fastblade="STR+DEX", marukala="STR+DEX",
     pentathrust="STR+DEX", ragingfists="STR+DEX", sonicthrust="STR+DEX",
@@ -1714,7 +1709,7 @@ Core.resolveMidcast = function(sets, spell)
     end
     -- Only overlay when day OR weather matches -- otherwise obi is dead.
     if (elem and Core.elementMatchesEnv(elem)) then
-        set = Core.layer(set, Core.elementOverlay(elem));
+        set = Core.layerWorn(set, Core.elementOverlay(elem));
     end
     return set;
 end
@@ -1747,6 +1742,8 @@ Core.OVERLAY_SNEAK = { Feet = "Dream Boots +1" };
 -- Pick the best piece you own.  Lists are item ids, best first.  Ids avoid
 -- the client's abbreviated names (Omn. Ring, Pup. Tobe, ...).
 -- ---------------------------------------------------------------------------
+local BAG_NAMES = { [0]='Inventory', 'Safe', 'Storage', 'Temporary', 'Locker', 'Satchel', 'Sack', 'Case',
+    'Wardrobe', 'Safe2', 'Wardrobe2', 'Wardrobe3', 'Wardrobe4', 'Wardrobe5', 'Wardrobe6', 'Wardrobe7', 'Wardrobe8' };
 local EQUIP_CONTAINERS = { 0, 8, 10, 11, 12, 13, 14, 15, 16 };
 local _owned, _ownedAt = nil, 0;
 
@@ -1888,6 +1885,7 @@ local PROC_GEAR = {
 
 -- Stat each ammo's additional effect uses on Phoenix.  Debuff bolts resist
 -- against INT (additional_effects.lua), the rest have their own item script.
+local AMMO_ELEMENT = { [18151] = 'Dark', [18153] = 'Light' };   -- Bloody, Holy: day and weather count
 local AMMO_STAT = {
     [18148] = 'INT', -- Acid Bolt
     [18149] = 'INT', -- Sleep Bolt
@@ -1901,6 +1899,155 @@ local AMMO_STAT = {
     [18700] = 'INT', -- Wind Arrow
 };
 
+-- ---------------------------------------------------------------------------
+-- /lac fwd ammo <word>   use that ammo: acid, bloody, sleep, holy, venom, ...
+-- /lac fwd ammo          next kind you carry
+-- /lac fwd ammo off      stop choosing ammo
+-- The choice stays on until you change it.  Only ammo that fits the equipped
+-- weapon is offered: the wrong kind would take the weapon off and reset TP.
+-- ---------------------------------------------------------------------------
+local GUNS    = {
+    [17210]=1, [17222]=1, [17248]=1, [17249]=1, [17250]=1, [17251]=1, [17253]=1, [17254]=1,
+    [17255]=1, [17256]=1, [17257]=1, [17258]=1, [17259]=1, [17260]=1, [17261]=1, [17262]=1,
+    [17263]=1, [17264]=1, [17265]=1, [17266]=1, [17267]=1, [17268]=1, [17269]=1, [17270]=1,
+    [17271]=1, [17272]=1, [17273]=1, [17274]=1, [17275]=1, [17276]=1, [17278]=1, [17300]=1,
+    [17312]=1, [17340]=1, [17341]=1, [17343]=1, [18146]=1, [18160]=1, [18195]=1, [18235]=1,
+    [18332]=1, [18333]=1, [18334]=1, [18335]=1, [18336]=1, [18337]=1, [18649]=1, [18663]=1,
+    [18677]=1, [18686]=1, [18687]=1, [18702]=1, [18703]=1, [18704]=1, [18705]=1, [18706]=1,
+    [18710]=1, [18711]=1, [18713]=1, [18715]=1, [18716]=1, [18720]=1, [18723]=1, [18727]=1,
+    [18737]=1, [18937]=1, [18938]=1, [18939]=1, [18940]=1, [18987]=1, [19007]=1, [19076]=1,
+    [19096]=1, [19180]=1, [19184]=1, [19191]=1, [19192]=1, [19198]=1, [19199]=1, [19201]=1,
+    [19206]=1, [19207]=1, [19217]=1, [19218]=1, [19221]=1, [19224]=1, [19225]=1, [19226]=1,
+    [19227]=1, [19228]=1, [19229]=1, [19234]=1, [19235]=1, [19236]=1, [19267]=1, [19268]=1,
+    [19392]=1, [19393]=1, [19394]=1, [19395]=1, [19396]=1, [19410]=1, [19469]=1, [19530]=1,
+    [19531]=1, [19532]=1, [19533]=1, [19547]=1, [19608]=1, [19609]=1, [19610]=1, [19611]=1,
+    [19628]=1, [19645]=1, [19706]=1, [19707]=1, [19708]=1, [19709]=1, [19726]=1, [19731]=1,
+    [19732]=1, [19735]=1, [19736]=1, [19740]=1, [19741]=1, [19742]=1, [19743]=1, [19744]=1,
+    [19758]=1, [19802]=1, [19803]=1, [19818]=1, [19835]=1, [19851]=1, [19866]=1, [19944]=1,
+    [19945]=1, [19946]=1, [19947]=1, [19964]=1, [21260]=1, [21261]=1, [21262]=1, [21263]=1,
+    [21264]=1, [21265]=1, [21267]=1, [21268]=1, [21269]=1, [21272]=1, [21273]=1, [21274]=1,
+    [21275]=1, [21276]=1, [21277]=1, [21278]=1, [21279]=1, [21280]=1, [21281]=1, [21282]=1,
+    [21283]=1, [21284]=1, [21285]=1, [21286]=1, [21287]=1, [21288]=1, [21289]=1, [21290]=1,
+    [21291]=1, [21292]=1, [21293]=1, [21294]=1, [21296]=1, [21325]=1, [21326]=1, [21327]=1,
+    [21328]=1, [21329]=1, [21330]=1, [21331]=1, [21332]=1, [21333]=1, [21334]=1, [21335]=1,
+    [21336]=1, [21337]=1, [21338]=1, [21339]=1, [21476]=1, [21482]=1, [21483]=1, [21484]=1,
+    [21485]=1, [22134]=1, [22135]=1, [22136]=1, [22140]=1, [22141]=1, [22142]=1, [22143]=1,
+    [22153]=1, [22154]=1,
+};      -- guns and bullets
+local CANNONS = { [17252]=1, [17342]=1, [18147]=1, [18255]=1, };   -- culverins and shells
+
+local function ammoKind(res)
+    if (not res) then return nil; end
+    if (res.Skill == 25) then return 'arrow'; end
+    if (res.Skill ~= 26) then return nil; end
+    if (GUNS[res.Id])    then return 'bullet'; end
+    if (CANNONS[res.Id]) then return 'shell'; end
+    return 'bolt';
+end
+
+Core.ammoChoice = nil;   -- { name, id, kind }
+
+local function weaponKind()
+    local range = gData.GetEquipment().Range;
+    return range and ammoKind(range.Resource) or nil;
+end
+
+function Core.ammoReady()
+    return Core.ammoChoice ~= nil and Core.ammoChoice.kind == weaponKind();
+end
+
+-- Ammo of one kind in every bag: wearable now, and where the rest is.
+local function carriedAmmo(kind)
+    local mm = AshitaCore:GetMemoryManager();
+    local inv, player, rm = mm:GetInventory(), mm:GetPlayer(), AshitaCore:GetResourceManager();
+    local job, level = player:GetMainJob(), player:GetMainJobLevel();
+    local ready, away = {}, {};
+    for bag = 0, 16 do
+        local usable = false;
+        for _, c in ipairs(EQUIP_CONTAINERS) do usable = usable or (c == bag); end
+        for i = 1, gData.GetContainerMax(bag) do
+            local it = inv:GetContainerItem(bag, i);
+            local res = it and it.Id > 0 and it.Id ~= 65535 and it.Count > 0 and rm:GetItemById(it.Id) or nil;
+            if (res and bit.band(res.Slots, 8) ~= 0 and ammoKind(res) == kind
+                and level >= res.Level and bit.band(res.Jobs, math.pow(2, job)) ~= 0) then
+                local list = usable and ready or away;
+                list[it.Id] = list[it.Id] or { id = it.Id, name = (res.Name[1]:gsub('%z.*$', '')), kind = kind, count = 0, bag = bag };
+                list[it.Id].count = list[it.Id].count + it.Count;
+            end
+        end
+    end
+    return ready, away;
+end
+
+local function findAmmo(list, word)
+    for _, item in pairs(list) do
+        if (item.name:lower():find(word, 1, true)) then return item; end
+    end
+    return nil;
+end
+
+local function handleAmmoCmd(args)
+    if ((args[1] or ''):lower() ~= 'ammo') then return false; end
+    local word = table.concat(args, ' ', 2):lower();
+    if (word == 'off') then
+        Core.ammoChoice = nil;
+        Core.echo('ammo: off');
+        return true;
+    end
+    local kind = weaponKind();
+    if (not kind) then
+        Core.echo('ammo: equip a bow, crossbow or gun first.');
+        return true;
+    end
+
+    local ready, away = carriedAmmo(kind);
+    local pick;
+    if (word == '' or word == 'next') then
+        local order = {};
+        for _, item in pairs(ready) do order[#order + 1] = item; end
+        table.sort(order, function(a, b) return a.name < b.name; end);
+        pick = order[1];
+        for i, item in ipairs(order) do
+            if (Core.ammoChoice and item.id == Core.ammoChoice.id) then pick = order[(i % #order) + 1]; end
+        end
+        word = kind;
+    else
+        pick = findAmmo(ready, word);
+    end
+    if (not pick) then
+        local stored = findAmmo(away, word);
+        if (stored) then
+            Core.echo('ammo: %s is in your %s. Move it to your inventory first.', stored.name, BAG_NAMES[stored.bag]);
+        else
+            Core.echo('ammo: no %s you can use with this weapon.', word);
+        end
+        return true;
+    end
+    Core.ammoChoice = pick;
+    gFunc.ForceEquipSet({ Ammo = pick.name });
+    Core.echo('ammo: %s (%d left)', pick.name, pick.count);
+    return true;
+end
+
+local _ammoOrigHandle = Core.handleCommand;
+Core.handleCommand = function(args)
+    if (handleAmmoCmd(args)) then return true; end
+    return _ammoOrigHandle(args);
+end
+
+-- Keeps the chosen ammo on, and says so once when it runs out.
+local function keepAmmo()
+    if (not Core.ammoReady()) then return; end
+    local ammo = gData.GetEquipment().Ammo;
+    if (ammo and ammo.Item.Id == Core.ammoChoice.id) then return; end
+    if (carriedAmmo(Core.ammoChoice.kind)[Core.ammoChoice.id]) then
+        gFunc.EquipSet({ Ammo = Core.ammoChoice.name });
+    else
+        Core.echo('ammo: out of %s.', Core.ammoChoice.name);
+        Core.ammoChoice = nil;
+    end
+end
+
 -- Extra gear for the shot being fired.  hasOwnSet: the job already equipped
 -- its own Midshot set.  Per-job override: sets.AmmoINT / sets.AmmoMND.
 -- Core.shotStat: set by jobs (RNG) that swap ammo inside HandleMidshot.
@@ -1909,10 +2056,16 @@ function Core.rangedOverlay(sets, hasOwnSet)
     local set = {};
     if (not hasOwnSet) then set = Core.layerWorn(sets.Midshot, buildSet(RANGED_GEAR)); end
     local ammo = gData.GetEquipment().Ammo;
-    local stat = Core.shotStat or (ammo and AMMO_STAT[ammo.Item.Id]);
+    local id   = Core.ammoReady() and Core.ammoChoice.id or (ammo and ammo.Item.Id);
+    local stat = AMMO_STAT[id] or (not Core.ammoChoice and Core.shotStat);
     if (stat) then
         set = Core.layerWorn(set, sets['Ammo' .. stat], buildSet(PROC_GEAR[stat]));
     end
+    local element = AMMO_ELEMENT[id];
+    if (element and Core.elementMatchesEnv(element)) then
+        set = Core.layerWorn(set, Core.elementOverlay(element));
+    end
+    if (Core.ammoReady()) then set.Ammo = Core.ammoChoice.name; end
     return set;
 end
 
@@ -1946,6 +2099,15 @@ local function holdSlot(slot, container, index)
     if (index > 0) then
         local item = AshitaCore:GetMemoryManager():GetInventory():GetContainerItem(container, index);
         id = item and item.Id or 0;
+    end
+    if (slot == 4 and Core.ammoChoice and id > 0) then   -- you picked other ammo: that is the choice now
+        local res  = AshitaCore:GetResourceManager():GetItemById(id);
+        local kind = ammoKind(res);
+        Core.ammoChoice = kind and { id = id, name = (res.Name[1]:gsub('%z.*$', '')), kind = kind } or nil;
+        if (kind) then
+            Core.echo('ammo: %s', Core.ammoChoice.name);
+            return;
+        end
     end
     _held[slot] = { id = id, still = false, used = false };
     gState.Disabled[slot] = true;
@@ -2088,8 +2250,6 @@ end
 -- /lac fwd mygear: write every equippable item you own to
 -- config/addons/luashitacast/my_gear.tsv.  Local file, never in the repo.
 -- ---------------------------------------------------------------------------
-local BAG_NAMES = { [0]='Inventory', 'Safe', 'Storage', 'Temporary', 'Locker', 'Satchel', 'Sack', 'Case',
-    'Wardrobe', 'Safe2', 'Wardrobe2', 'Wardrobe3', 'Wardrobe4', 'Wardrobe5', 'Wardrobe6', 'Wardrobe7', 'Wardrobe8' };
 
 local function handleMyGearCmd(args)
     if ((args[1] or ''):lower() ~= 'mygear') then return false; end
@@ -2201,6 +2361,7 @@ function Core.install(profile, sets)
             gFunc.EquipSet(sets.Costume);
         end
         if (sets.Mount and mounted) then gFunc.EquipSet(sets.Mount); end
+        if (not Core._throwAt and not gState.ForceSet) then keepAmmo(); end
         if (os.clock() < Core._sneakUntil) then gFunc.EquipSet(Core.OVERLAY_SNEAK); end
     end);
 

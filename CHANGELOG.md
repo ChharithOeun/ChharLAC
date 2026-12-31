@@ -1,5 +1,26 @@
 # Changelog
 
+## v3.6.0 - 2026-12-31
+
+### Added
+
+- **`/lac fwd ammo <word>`** on every job: `acid`, `bloody`, `sleep`,
+  `holy`, `venom` and so on. No word cycles what you carry, `off` stops.
+  The ammo stays on until changed, chat shows how many are left, and only
+  ammo that fits the equipped weapon is offered (the wrong kind would
+  unequip the weapon and reset TP).
+- **Bow and gun weaponskill sets**: `sets.WS["RANGED+AGI"]` and similar,
+  using ranged accuracy instead of melee accuracy.
+- Holy and Bloody Bolts wear the matching obi on their day or weather.
+
+### Changed
+
+- RNG `/lac fwd ammo` now cycles the ammo you carry instead of modes.
+
+### Fixed
+
+- Day and weather were never detected, so elemental obis never equipped.
+
 ## v3.5.0 - 2026-12-31
 
 ### Added
