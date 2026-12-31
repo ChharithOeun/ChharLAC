@@ -1997,6 +1997,59 @@ local function onPacketIn(e)
 end
 
 -- ---------------------------------------------------------------------------
+-- Manual swaps win.  When you equip something yourself (menu, /equip or an
+-- in-game equip set), that slot is left alone until you start moving or
+-- finish using that item, so warp and dispense gear can charge up.
+-- ---------------------------------------------------------------------------
+local _held = {};   -- engine slot (1-16) -> { id = item id, still = bool, used = bool }
+
+local function holdSlot(slot, container, index)
+    if (slot < 1 or slot > 16) then return; end
+    if (gState.Disabled[slot] and not _held[slot]) then return; end   -- you disabled it with /lac disable
+    local id = 0;
+    if (index > 0) then
+        local item = AshitaCore:GetMemoryManager():GetInventory():GetContainerItem(container, index);
+        id = item and item.Id or 0;
+    end
+    _held[slot] = { id = id, still = false, used = false };
+    gState.Disabled[slot] = true;
+    local res = (id > 0) and AshitaCore:GetResourceManager():GetItemById(id) or nil;
+    Core.echo('Holding %s (%s) until you move or use it.',
+        res and res.Name[1]:gsub('%z.*$', '') or 'empty slot', gData.Constants.EquipSlotNames[slot]);
+end
+
+local function releaseSlot(slot)
+    _held[slot] = nil;
+    gState.Disabled[slot] = false;
+end
+
+local function onPacketOut(e)
+    if (e.injected) then return; end          -- swaps made by an addon, including this one
+    if (e.id == 0x50) then
+        holdSlot(e.data:byte(0x05 + 1) + 1, e.data:byte(0x06 + 1), e.data:byte(0x04 + 1));
+    elseif (e.id == 0x51) then
+        for i = 0, e.data:byte(0x04 + 1) - 1 do
+            local at = 0x08 + (i * 4) + 1;
+            holdSlot(e.data:byte(at + 1) + 1, e.data:byte(at + 2), e.data:byte(at));
+        end
+    end
+end
+
+-- Runs from HandleDefault, which the engine skips while an action is going,
+-- so a used item is only released once its use has finished.
+local function updateHeld()
+    if (next(_held) == nil) then return; end
+    local moving = gData.GetPlayer().IsMoving;
+    for slot = 1, 16 do
+        local held = _held[slot];
+        if (held) then
+            if (held.used or (moving and held.still)) then releaseSlot(slot);
+            elseif (not moving) then held.still = true; end
+        end
+    end
+end
+
+-- ---------------------------------------------------------------------------
 -- /lac fwd claim [item]: one key press, one throw at your current target.
 -- Uses the first throwable you own that your job can equip.
 -- ---------------------------------------------------------------------------
@@ -2163,6 +2216,7 @@ function Core.install(profile, sets)
     -- The engine only calls HandleDefault, so send combat to HandleEngaged.
     local jobDefault, jobEngaged = profile.HandleDefault, profile.HandleEngaged;
     profile.HandleDefault = function()
+        updateHeld();
         if (jobEngaged and gData.GetPlayer().Status == 'Engaged') then
             jobEngaged();
             Core.tick();
@@ -2181,11 +2235,16 @@ function Core.install(profile, sets)
 
     after('OnLoad', function()
         ashita.events.register('packet_in', 'chhar_core_sneak', onPacketIn);
+        ashita.events.register('packet_out', 'chhar_core_hold', onPacketOut);
         gFunc.ChharBaseEquipSet = rawget(gFunc, 'ChharBaseEquipSet') or gFunc.EquipSet;
         gFunc.EquipSet = function(set) gFunc.ChharBaseEquipSet(Core.wearable(set)); end
     end);
     after('OnUnload', function()
         ashita.events.unregister('packet_in', 'chhar_core_sneak');
+        ashita.events.unregister('packet_out', 'chhar_core_hold');
+        for slot = 1, 16 do
+            if (_held[slot]) then releaseSlot(slot); end
+        end
         gFunc.EquipSet = rawget(gFunc, 'ChharBaseEquipSet') or gFunc.EquipSet;
     end);
 
@@ -2215,6 +2274,9 @@ function Core.install(profile, sets)
     end);
     after('HandleItem', function()
         local item = gData.GetAction();
+        for _, held in pairs(_held) do
+            if (item and held.id == item.Id) then held.used = true; end
+        end
         if (item and item.Name == 'Silent Oil') then gFunc.EquipSet(Core.OVERLAY_SNEAK); end
     end);
     after('HandleAbility', function()

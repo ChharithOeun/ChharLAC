@@ -1,5 +1,14 @@
 # Changelog
 
+## v3.4.0 - 2026-12-30
+
+### Added
+
+- **Manual swaps are held.** Equip something yourself (menu, `/equip` or an
+  in-game equip set) and that slot is left alone until you start moving or
+  finish using the item. Lets warp and dispense gear charge up. Chat shows
+  what is being held.
+
 ## v3.3.0 - 2026-12-30
 
 ### Added
