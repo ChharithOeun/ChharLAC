@@ -102,7 +102,7 @@ profile.HandleDefault = function()
     Core.tick();   -- trainer + auto-ranged
 end
 profile.HandleEngaged = function() gFunc.EquipSet(sets.TP); Sub.tick(true); end
-profile.HandleWeaponskill = function() gFunc.EquipSet(Core.resolveWS(sets, ws)); end
+profile.HandleWeaponskill = function() gFunc.EquipSet(Core.resolveWS(sets, gData.GetAction().Name)); end
 profile.HandleAbility = function()
     local ja = gData.GetAction().Name;
     if (sets.JA[ja]) then gFunc.EquipSet(sets.JA[ja]); end

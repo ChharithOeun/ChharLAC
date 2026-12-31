@@ -262,10 +262,12 @@ function Core.resolveWS(sets, wsName)
     if (dStat) then
         -- Prefer job-local per-stat overlay; fall back to Core.WS_<stat>
         -- template so jobs that don't customize still get era-75 gear.
-        local overlay = sets.WS[dStat] or Core['WS_' .. dStat];
+        -- sets.WS['STR+DEX'], else the template for its main stat.
+        local overlay = sets.WS[dStat] or Core['WS_' .. dStat] or Core['WS_' .. dStat:match('^%a+')];
         if (overlay) then table.insert(layers, overlay); end
     end
-    if (wsName and sets.WS[wsName]) then
+    -- A name that just points at Default adds nothing over the stat set.
+    if (wsName and sets.WS[wsName] and sets.WS[wsName] ~= sets.WS.Default) then
         table.insert(layers, sets.WS[wsName]);
     end
     if (Core.state.WeaponskillMode ~= 'Normal'
@@ -478,137 +480,70 @@ end
 --   'CHR'  -- CHR (Shadowstitch, BRD WSes)
 -- Hybrid WS that read a magic dStat are routed to the magic stat; Phoenix
 -- doPhysicalWeaponskill then adds calculateHybridMagicDamage.
+-- Generated from scripts/actions/weaponskills/*.lua.  Keys are the name in
+-- lower case with letters only.  "STR+DEX" means both count, biggest first;
+-- NONE means no stat bonus (accuracy and attack only).
 Core._WS_DSTAT = {
-    -- Great Axe
-    ["Shield Break"]       = 'STR',
-    ["Armor Break"]        = 'STR',
-    ["Weapon Break"]       = 'STR',
-    ["Full Break"]         = 'STR',
-    ["Raging Rush"]        = 'STR',
-    ["Steel Cyclone"]      = 'STR',
-    ["Metatron Torment"]   = 'STR',
-    ["King's Justice"]     = 'STR',
-    -- Axe
-    ["Rampage"]            = 'STR',   -- STR 50 + VIT 30 wsc, STR dominant
-    ["Mistral Axe"]        = 'STR',
-    ["Decimation"]         = 'STR',
-    -- Great Sword
-    ["Spinning Slash"]     = 'STR',
-    ["Ground Strike"]      = 'STR',
-    -- Katana (NIN)
-    ["Blade: Jin"]         = 'STR',   -- multi-hit, but still STR-dominant
-    ["Blade: Ten"]         = 'STR',
-    ["Blade: Ku"]          = 'STR',
-    ["Blade: Metsu"]       = 'STR',
-    ["Blade: Shun"]        = 'DEX',   -- DEX-weighted 5-hit
-    ["Blade: Hi"]          = 'AGI',   -- hybrid magic + AGI-weighted
-    ["Blade: Chi"]         = 'INT',   -- hybrid magic, INT scales magic portion
-    ["Blade: Teki"]        = 'STR',
-    ["Blade: To"]          = 'DEX',
-    -- H2H (MNK)
-    ["Combo"]              = 'STR',
-    ["Raging Fists"]       = 'STR',   -- STR 50 + VIT 50, multi-hit
-    ["Howling Fist"]       = 'VIT',   -- VIT-dominant
-    ["Asuran Fists"]       = 'STR',   -- 8-hit, multi-attack gear shines
-    ["Dragon Kick"]        = 'STR',   -- hybrid (MND component with Footwork)
-    ["Victory Smite"]      = 'STR',
-    ["Ascetic's Fury"]     = 'STR',
-    -- Dagger (THF/RDM)
-    ["Wasp Sting"]         = 'STR',
-    ["Viper Bite"]         = 'DEX',
-    ["Gust Slash"]         = 'DEX',
-    ["Cyclone"]            = 'AGI',   -- hybrid, wind element
-    ["Energy Steal"]       = 'INT',   -- hybrid magic
-    ["Energy Drain"]       = 'INT',
-    ["Dancing Edge"]       = 'DEX',   -- DEX 60 + STR 40, multi-hit
-    ["Shark Bite"]         = 'STR',
-    ["Evisceration"]       = 'DEX',
-    ["Mercy Stroke"]       = 'STR',
-    -- Sword (PLD/RDM/BLU)
-    ["Fast Blade"]         = 'STR',
-    ["Burning Blade"]      = 'STR',
-    ["Red Lotus Blade"]    = 'STR',
-    ["Flat Blade"]         = 'STR',
-    ["Shining Blade"]      = 'MND',   -- light-damage hybrid
-    ["Seraph Blade"]       = 'MND',   -- light-damage hybrid
-    ["Circle Blade"]       = 'STR',
-    ["Spirits Within"]     = 'STR',   -- fixed % of HP, so no stat routing
-    ["Vorpal Blade"]       = 'STR',
-    ["Swift Blade"]        = 'DEX',
-    ["Savage Blade"]       = 'STR',
-    -- Club (WHM/BLM/SMN)
-    ["Shining Strike"]     = 'STR',
-    ["Seraph Strike"]      = 'MND',   -- light-damage hybrid
-    ["Brainshaker"]        = 'STR',
-    ["Judgment"]           = 'STR',
-    ["Hexa Strike"]        = 'MND',
-    ["Black Halo"]         = 'MND',
-    ["Realmrazer"]         = 'STR',
-    -- Staff (WHM/BLM/GEO/RUN)
-    ["Heavy Swing"]        = 'STR',
-    ["Rock Crusher"]       = 'STR',
-    ["Earth Crusher"]      = 'STR',
-    ["Starburst"]          = 'MND',
-    ["Sunburst"]           = 'MND',
-    ["Shell Crusher"]      = 'INT',
-    ["Full Swing"]         = 'INT',
-    ["Spirit Taker"]       = 'MND',
-    ["Retribution"]        = 'STR',
-    -- Polearm (DRG/SAM)
-    ["Double Thrust"]      = 'STR',
-    ["Raiden Thrust"]      = 'INT',   -- lightning-damage hybrid
-    ["Leg Sweep"]          = 'STR',
-    ["Penta Thrust"]       = 'STR',   -- 5-hit, multi-attack
-    ["Vorpal Thrust"]      = 'STR',
-    ["Skewer"]             = 'STR',
-    ["Wheeling Thrust"]    = 'STR',
-    ["Impulse Drive"]      = 'STR',
-    -- Archery (RNG/SAM/BRD/NIN)
-    ["Flaming Arrow"]      = 'STR',
-    ["Piercing Arrow"]     = 'STR',
-    ["Dulling Arrow"]      = 'STR',
-    ["Sidewinder"]         = 'STR',   -- STR + AGI
-    ["Blast Arrow"]        = 'STR',
-    ["Arching Arrow"]      = 'AGI',
-    ["Empyreal Arrow"]     = 'AGI',
-    ["Namas Arrow"]        = 'STR',
-    -- Marksmanship (RNG/COR/THF)
-    ["Hot Shot"]           = 'AGI',
-    ["Split Shot"]         = 'STR',
-    ["Sniper Shot"]        = 'AGI',
-    ["Slug Shot"]          = 'AGI',
-    ["Blast Shot"]         = 'STR',
-    ["Heavy Shot"]         = 'STR',
-    ["Detonator"]          = 'AGI',
-    ["Numbing Shot"]       = 'AGI',
-    ["Last Stand"]         = 'STR',
-    ["Coronach"]           = 'AGI',
-    ["Leaden Salute"]      = 'AGI',   -- STR+AGI hybrid dark magic
-    ["Wildfire"]           = 'AGI',   -- magic ranged (fire)
-    -- Great Katana (SAM)
-    ["Tachi: Enpi"]        = 'STR',
-    ["Tachi: Hobaku"]      = 'STR',
-    ["Tachi: Goten"]       = 'STR',
-    ["Tachi: Kagero"]      = 'STR',   -- fire-element hybrid
-    ["Tachi: Jinpu"]       = 'STR',   -- wind-element hybrid
-    ["Tachi: Koki"]        = 'STR',   -- light-element hybrid
-    ["Tachi: Yukikaze"]    = 'STR',
-    ["Tachi: Gekko"]       = 'STR',
-    ["Tachi: Kasha"]       = 'STR',
-    ["Tachi: Kaiten"]      = 'STR',   -- Relic WS, STR+ fTP
-    -- Scythe (DRK)
-    ["Slice"]              = 'STR',
-    ["Dark Harvest"]       = 'STR',
-    ["Shadow of Death"]    = 'STR',
-    ["Nightmare Scythe"]   = 'STR',   -- hybrid, INT component
-    ["Spinning Scythe"]    = 'STR',
-    ["Vorpal Scythe"]      = 'STR',
-    ["Guillotine"]         = 'STR',
-    ["Cross Reaper"]       = 'STR',   -- Relic, STR-heavy
-    ["Spiral Hell"]        = 'STR',
+    bladehi="AGI", blastshot="AGI", detonator="AGI", geirskogul="AGI", heavyshot="AGI", hotshot="AGI",
+    leadensalute="AGI", numbingshot="AGI", slugshot="AGI", snipershot="AGI", splitshot="AGI",
+    trueflight="AGI", wildfire="AGI",
+    catastrophe="AGI+INT",
+    archingarrow="AGI+STR", blastarrow="AGI+STR", dullingarrow="AGI+STR", empyrealarrow="AGI+STR",
+    flamingarrow="AGI+STR", piercingarrow="AGI+STR", sidewinder="AGI+STR",
+    gateoftartarus="CHR", primalrend="CHR", shadowstitch="CHR", tachiageha="CHR",
+    dancingedge="CHR+DEX", mordantrime="CHR+DEX",
+    blademetsu="DEX", boraaxe="DEX", chantducygne="DEX", dimidiation="DEX", evisceration="DEX",
+    jishnusradiance="DEX", mandalicstab="DEX", onslaught="DEX", rudrasstorm="DEX", sharkbite="DEX",
+    coronach="DEX+AGI", ruthlessstroke="DEX+AGI",
+    aeolianedge="DEX+INT", bladeyu="DEX+INT", cyclone="DEX+INT", gustslash="DEX+INT",
+    pyrrhickleos="DEX+STR",
+    vidohunir="INT",
+    exudation="INT+MND", oshala="INT+MND", spirittaker="INT+MND",
+    garlandofbliss="MND", omniscience="MND",
+    scourge="MND+CHR",
+    blackhalo="MND+STR", deathblossom="MND+STR", mysticboon="MND+STR", retribution="MND+STR",
+    sanguineblade="MND+STR", savageblade="MND+STR",
+    apexarrow="NONE", bladeshun="NONE", dagan="NONE", energydrain="NONE", energysteal="NONE",
+    entropy="NONE", exenterator="NONE", knightsofrotund="NONE", laststand="NONE", moonlight="NONE",
+    myrkr="NONE", realmrazer="NONE", requiescat="NONE", resolution="NONE", ruinator="NONE",
+    shattersoul="NONE", shijinspiral="NONE", spiritswithin="NONE", starburst="NONE", stardiver="NONE",
+    starlight="NONE", sunburst="NONE", tachishoha="NONE", tartarustorpor="NONE", upheaval="NONE",
+    viperbite="NONE", waspsting="NONE",
+    avalancheaxe="STR", brainshaker="STR", circleblade="STR", crescentmoon="STR", decimation="STR",
+    doublethrust="STR", drakesbane="STR", fellcleave="STR", flatblade="STR", fullswing="STR",
+    galeaxe="STR", gloryslash="STR", hardslash="STR", heavyswing="STR", impulsedrive="STR",
+    irontempest="STR", keenedge="STR", kingsjustice="STR", legsweep="STR", mercystroke="STR",
+    metatrontorment="STR", mistralaxe="STR", ragingaxe="STR", ragingrush="STR", rampage="STR",
+    refulgentarrow="STR", shellcrusher="STR", skewer="STR", skullbreaker="STR", slice="STR",
+    smashaxe="STR", spinningattack="STR", spinningaxe="STR", spinningscythe="STR", sturmwind="STR",
+    tachienpi="STR", tachifudo="STR", tachigekko="STR", tachigoten="STR", tachihobaku="STR",
+    tachijinpu="STR", tachikagero="STR", tachikaiten="STR", tachikasha="STR", tachirana="STR",
+    tachisuikawari="STR", tachiyukikaze="STR", truestrike="STR", ukkosfury="STR", victorysmite="STR",
+    vorpalblade="STR", vorpalscythe="STR", wheelingthrust="STR",
+    namasarrow="STR+AGI", sicklemoon="STR+AGI", vorpalthrust="STR+AGI",
+    backhandblow="STR+DEX", bladejin="STR+DEX", bladeku="STR+DEX", bladeretsu="STR+DEX",
+    bladerin="STR+DEX", bladeten="STR+DEX", combo="STR+DEX", fastblade="STR+DEX", marukala="STR+DEX",
+    pentathrust="STR+DEX", ragingfists="STR+DEX", sonicthrust="STR+DEX",
+    bladechi="STR+INT", bladeei="STR+INT", bladekamu="STR+INT", bladeteki="STR+INT", bladeto="STR+INT",
+    burningblade="STR+INT", cataclysm="STR+INT", darkharvest="STR+INT", earthcrusher="STR+INT",
+    expiacion="STR+INT", freezebite="STR+INT", frostbite="STR+INT", groundstrike="STR+INT",
+    infernalscythe="STR+INT", insurgency="STR+INT", raidenthrust="STR+INT", redlotusblade="STR+INT",
+    rockcrusher="STR+INT", shadowofdeath="STR+INT", spinningslash="STR+INT", spiralhell="STR+INT",
+    thunderthrust="STR+INT",
+    cloudsplitter="STR+MND", crossreaper="STR+MND", flashnova="STR+MND", guillotine="STR+MND",
+    hexastrike="STR+MND", judgment="STR+MND", knightsofround="STR+MND", nightmarescythe="STR+MND",
+    quietus="STR+MND", randgrith="STR+MND", seraphblade="STR+MND", seraphstrike="STR+MND",
+    shiningblade="STR+MND", shiningstrike="STR+MND", shockwave="STR+MND", swiftblade="STR+MND",
+    tachikoki="STR+MND", urielblade="STR+MND",
+    armorbreak="STR+VIT", asceticsfury="STR+VIT", asuranfists="STR+VIT", calamity="STR+VIT",
+    dragonkick="STR+VIT", fullbreak="STR+VIT", powerslash="STR+VIT", shieldbreak="STR+VIT",
+    steelcyclone="STR+VIT", stringingpummel="STR+VIT", tornadokick="STR+VIT", weaponbreak="STR+VIT",
+    camlannstorment="VIT", finalheaven="VIT", finalparadise="VIT", herculeanslash="VIT",
+    oneinchpunch="VIT", shouldertackle="VIT", torcleaver="VIT",
+    atonement="VIT+STR", howlingfist="VIT+STR",
 };
 function Core.wsDStat(wsName)
-    return Core._WS_DSTAT[wsName] or 'STR';   -- STR default: most era WSes
+    return Core._WS_DSTAT[(wsName:lower():gsub('[^a-z]', ''))] or 'STR';
 end
 
 -- Convenience: is this WS a hybrid magic WS?  Phoenix flags these via

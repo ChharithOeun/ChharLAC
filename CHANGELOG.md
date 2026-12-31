@@ -1,5 +1,19 @@
 # Changelog
 
+## v3.5.0 - 2026-12-31
+
+### Added
+
+- **Weaponskill sets by stat bonus.** `sets.WS["STR"]`, `sets.WS["STR+DEX"]`
+  and so on are layered over `sets.WS.Default` for every weaponskill with
+  that bonus. The stat table is generated from the Phoenix weaponskill
+  scripts and replaces the hand-written one.
+
+### Fixed
+
+- Weaponskills aliased to `sets.WS.Default` no longer hide the stat set.
+- WHM, BLM, SCH and SMN looked up weaponskills without a name.
+
 ## v3.4.1 - 2026-12-30
 
 ### Fixed
