@@ -134,10 +134,10 @@ sets.Idle = {
 };
 
 -- Extra move-speed swap layered on top of idle when walking
-sets.Movement = {
-    Feet    = "Rutter Sabatons",     -- +25% movement (Prowler works too)
-};
+sets.Movement = {};   -- speed gear you own is picked automatically; add pieces to force them
 sets.Mount    = {};   -- worn while riding; fill in what you like
+sets.MovementTown = {};   -- extra pieces while moving in a nation city
+sets.Costume  = {};   -- worn while in a costume
 
 -- ---------------------------------------------------------------------------
 -- Engaged TP -- meleeing (rare on RNG but happens for skill-up etc.)

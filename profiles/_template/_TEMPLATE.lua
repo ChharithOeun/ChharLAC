@@ -25,8 +25,10 @@ sets.Idle = {
     -- Back =, Waist =, Legs =, Feet =, Main =, Sub =, Ammo =
 };
 
-sets.Movement = { Feet = "Rutter Sabatons" };
+sets.Movement = {};   -- speed gear you own is picked automatically; add pieces to force them
 sets.Mount    = {};   -- worn while riding; fill in what you like
+sets.MovementTown = {};   -- extra pieces while moving in a nation city
+sets.Costume  = {};   -- worn while in a costume
 sets.TP = {};
 sets.WS = {};
 sets.WS.Default = {};

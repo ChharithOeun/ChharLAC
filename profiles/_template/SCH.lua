@@ -58,6 +58,8 @@ sets.Idle = {
 };
 sets.Movement = { Feet="Herald's Gaiters" };
 sets.Mount    = {};   -- worn while riding; fill in what you like
+sets.MovementTown = {};   -- extra pieces while moving in a nation city
+sets.Costume  = {};   -- worn while in a costume
 sets.Resting = { Head="Nashira Turban", Body="Dalmatica", Waist="Penitent's Rope" };
 sets.TP = sets.Idle;
 

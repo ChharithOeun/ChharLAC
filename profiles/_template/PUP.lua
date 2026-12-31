@@ -299,8 +299,10 @@ sets.Idle = {
     Feet    = "Pup. Babouches",
 };
 
-sets.Movement = { Feet = "Rutter Sabatons" };
+sets.Movement = {};   -- speed gear you own is picked automatically; add pieces to force them
 sets.Mount    = {};   -- worn while riding; fill in what you like
+sets.MovementTown = {};   -- extra pieces while moving in a nation city
+sets.Costume  = {};   -- worn while in a costume
 
 sets.TP = {
     Head    = "Optical Hat",
@@ -523,7 +525,10 @@ profile.HandleEngaged = function()
     gFunc.EquipSet(sets.TP);
     local pet = gData.GetPet();
     if (pet) then
-        gFunc.EquipSet(sets.PetTP);
+        local pa = gData.GetPetAction();
+        if (pa and pa.Type == 'Spell') then gFunc.EquipSet(sets.PetSpell);
+        elseif (pa) then gFunc.EquipSet(sets.PetWS);
+        else gFunc.EquipSet(sets.PetTP); end
         if (cfg.overdrive) then gFunc.EquipSet(sets.PetOverdrive); end
     end
     if (profile._autoTick) then profile._autoTick(); end

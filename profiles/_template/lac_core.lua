@@ -1802,6 +1802,7 @@ function Core.buffActive(id)
 end
 
 local BUFF_MOUNTED = 252;
+local BUFF_COSTUME, BUFF_COSTUME2 = 127, 585;
 local SPELL_SNEAK  = 137;
 
 -- Worn only while a Sneak effect is landing, so movement feet stay on after.
@@ -1984,10 +1985,127 @@ Core.handleCommand = function(args)
 end
 
 -- ---------------------------------------------------------------------------
+-- Movement speed gear.  Ids and conditions are from the Phoenix item tables.
+-- Speed pieces do not stack, only the fastest one counts, so one is enough.
+-- ---------------------------------------------------------------------------
+local SPEED_FEET = {
+    15322, 27456,         -- Herald's Gaiters, Crier's Gaiters
+    11379, 11380,         -- Hermes' Sandals, +1
+    15715,                -- Skadi's Jambeaux
+    14080, 15736,         -- Strider Boots, Trotter Boots
+    10647, 10648,         -- Areion Boots, +1
+};
+local SPEED_LEGS    = { 14280, 14281 };        -- Crimson / Blood Cuisses
+local SPEED_NIGHT   = { 14101 };               -- Ninja Kyahan, 18:00 to 6:00 (+24%)
+local SPEED_DUSK    = { 15364 };               -- Ninja Kyahan +1, 17:00 to 7:00 (+24%)
+local SPEED_EARTH   = { 14166, 14167 };        -- Desert Boots, earth weather
+local SPEED_ASSAULT = { 15692 };               -- Storm Crackows, Assault only
+local SPEED_NEWBIE  = { 11811 };               -- Destrier Beret, below lvl 31
+
+local ASSAULT_ZONES = { [55]=true, [56]=true, [63]=true, [66]=true, [69]=true, [77]=true };
+
+-- City zone -> aketon that gives citizens of that nation +12% speed there.
+local CITY_AKETON = {};
+for zone = 230, 233 do CITY_AKETON[zone] = { 14428 }; end   -- San d'Oria: Kingdom Aketon
+for zone = 234, 237 do CITY_AKETON[zone] = { 14429 }; end   -- Bastok: Republic Aketon
+for zone = 238, 242 do CITY_AKETON[zone] = { 14430 }; end   -- Windurst: Federation Aketon
+
+function Core.speedSet()
+    local zone = AshitaCore:GetMemoryManager():GetParty():GetMemberZone(0);
+    local env  = gData.GetEnvironment();
+    local hour = env.Time or 12;
+    local set  = {};
+
+    if (hour >= 17 or hour < 7)  then set.Feet = Core.bestOwned(SPEED_DUSK); end
+    if (not set.Feet and (hour >= 18 or hour < 6)) then set.Feet = Core.bestOwned(SPEED_NIGHT); end
+    set.Feet = set.Feet or Core.bestOwned(SPEED_FEET);
+    if (not set.Feet) then set.Legs = Core.bestOwned(SPEED_LEGS); end
+    if (not set.Feet and not set.Legs) then
+        if (env.WeatherElement == 'Earth') then set.Feet = Core.bestOwned(SPEED_EARTH); end
+        if (not set.Feet and ASSAULT_ZONES[zone]) then set.Feet = Core.bestOwned(SPEED_ASSAULT); end
+        if (not set.Feet and AshitaCore:GetMemoryManager():GetPlayer():GetMainJobLevel() < 31) then
+            set.Head = Core.bestOwned(SPEED_NEWBIE);
+        end
+    end
+    if (CITY_AKETON[zone]) then set.Body = Core.bestOwned(CITY_AKETON[zone]); end
+    return set, CITY_AKETON[zone] ~= nil;
+end
+
+-- ---------------------------------------------------------------------------
+-- /lac fwd mygear: write every equippable item you own to
+-- config/addons/luashitacast/my_gear.tsv.  Local file, never in the repo.
+-- ---------------------------------------------------------------------------
+local BAG_NAMES = { [0]='Inventory', 'Safe', 'Storage', 'Temporary', 'Locker', 'Satchel', 'Sack', 'Case',
+    'Wardrobe', 'Safe2', 'Wardrobe2', 'Wardrobe3', 'Wardrobe4', 'Wardrobe5', 'Wardrobe6', 'Wardrobe7', 'Wardrobe8' };
+
+local function handleMyGearCmd(args)
+    if ((args[1] or ''):lower() ~= 'mygear') then return false; end
+    local path = AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/my_gear.tsv';
+    local file = io.open(path, 'w');
+    if (not file) then Core.echo('mygear: could not write %s', path); return true; end
+
+    local mm = AshitaCore:GetMemoryManager();
+    local inv, player, rm = mm:GetInventory(), mm:GetPlayer(), AshitaCore:GetResourceManager();
+    file:write('#levels');
+    for job = 1, 20 do file:write(string.format('\t%d', player:GetJobLevel(job))); end
+    file:write('\n#id\tname\tlevel\tslots\tjobs\tbag\tcount\n');
+
+    local count = 0;
+    for bag = 0, 16 do
+        for i = 1, gData.GetContainerMax(bag) do
+            local it = inv:GetContainerItem(bag, i);
+            if (it and it.Id > 0 and it.Id ~= 65535 and it.Count > 0) then
+                local res = rm:GetItemById(it.Id);
+                if (res and bit.band(res.Flags, 0x800) ~= 0) then
+                    file:write(string.format('%d\t%s\t%d\t%d\t%d\t%s\t%d\n', it.Id,
+                        (res.Name[1]:gsub('%z.*$', '')), res.Level, res.Slots, res.Jobs, BAG_NAMES[bag], it.Count));
+                    count = count + 1;
+                end
+            end
+        end
+    end
+    file:close();
+    Core.echo('mygear: saved %d items.', count);
+    return true;
+end
+
+local _gearOrigHandle = Core.handleCommand;
+Core.handleCommand = function(args)
+    if (handleMyGearCmd(args)) then return true; end
+    return _gearOrigHandle(args);
+end
+
+-- Swapping Main, Sub or Range resets TP to 0 on the server, so those slots
+-- are dropped from combat and weaponskill sets.
+local WEAPON_SLOTS = { 'Main', 'Sub', 'Range' };
+local function dropWeapons(set)
+    if (type(set) ~= 'table') then return; end
+    for _, slot in ipairs(WEAPON_SLOTS) do set[slot] = nil; end
+    for _, inner in pairs(set) do
+        if (type(inner) == 'table') then
+            for _, slot in ipairs(WEAPON_SLOTS) do inner[slot] = nil; end
+        end
+    end
+end
+
+-- ---------------------------------------------------------------------------
 -- Wire it all into a job profile.
 -- ---------------------------------------------------------------------------
 function Core.install(profile, sets)
     local ownsMidshot = (type(profile.HandleMidshot) == 'function');
+    dropWeapons(sets.TP);
+    dropWeapons(sets.WS);
+
+    -- The engine only calls HandleDefault, so send combat to HandleEngaged.
+    local jobDefault, jobEngaged = profile.HandleDefault, profile.HandleEngaged;
+    profile.HandleDefault = function()
+        if (jobEngaged and gData.GetPlayer().Status == 'Engaged') then
+            jobEngaged();
+            Core.tick();
+        else
+            jobDefault();
+        end
+    end
 
     local function after(name, extra)
         local job = profile[name];
@@ -2009,7 +2127,18 @@ function Core.install(profile, sets)
             Core._throwAt = nil;
             Core.auto('/ra <t>');
         end
-        if (sets.Mount and Core.buffActive(BUFF_MOUNTED)) then gFunc.EquipSet(sets.Mount); end
+        local player  = gData.GetPlayer();
+        local mounted = Core.buffActive(BUFF_MOUNTED);
+        if (player.IsMoving and player.Status ~= 'Engaged' and not mounted) then
+            local speed, inCity = Core.speedSet();
+            gFunc.EquipSet(speed);
+            if (inCity and sets.MovementTown) then gFunc.EquipSet(sets.MovementTown); end
+        end
+        if (sets.Costume and player.Status ~= 'Engaged'
+            and (Core.buffActive(BUFF_COSTUME) or Core.buffActive(BUFF_COSTUME2))) then
+            gFunc.EquipSet(sets.Costume);
+        end
+        if (sets.Mount and mounted) then gFunc.EquipSet(sets.Mount); end
         if (os.clock() < Core._sneakUntil) then gFunc.EquipSet(Core.OVERLAY_SNEAK); end
     end);
 

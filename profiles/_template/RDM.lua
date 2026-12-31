@@ -37,6 +37,8 @@ sets.Idle = {
 };
 sets.Movement = { Feet="Herald's Gaiters" };
 sets.Mount    = {};   -- worn while riding; fill in what you like
+sets.MovementTown = {};   -- extra pieces while moving in a nation city
+sets.Costume  = {};   -- worn while in a costume
 sets.Resting = { Head="Duelist's Chapeau", Waist="Penitent's Rope" };
 sets.TP = {
     Head="Walahra Turban", Neck="Peacock Amulet", Ear1="Brutal Earring", Ear2="Suppanomimi",

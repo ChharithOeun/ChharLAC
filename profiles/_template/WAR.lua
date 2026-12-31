@@ -15,8 +15,10 @@ sets.Idle = {
     Back="Amemet Mantle +1", Waist="Warwolf Belt", Legs="Homam Cosciales", Feet="Homam Gambieras",
     Main="Bravura", Sub="Pole Grip", Ammo="Fire Bomblet",
 };
-sets.Movement = { Feet="Rutter Sabatons" };
+sets.Movement = {};   -- speed gear you own is picked automatically; add pieces to force them
 sets.Mount    = {};   -- worn while riding; fill in what you like
+sets.MovementTown = {};   -- extra pieces while moving in a nation city
+sets.Costume  = {};   -- worn while in a costume
 sets.TP = {
     Head="Walahra Turban", Neck="Chivalrous Chain", Ear1="Brutal Earring", Ear2="Suppanomimi",
     Body="Haubergeon", Hands="Dusk Gloves", Ring1="Toreador's Ring", Ring2="Rajas Ring",

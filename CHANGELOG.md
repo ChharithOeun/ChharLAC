@@ -1,5 +1,28 @@
 # Changelog
 
+## v3.2.0 - 2026-12-30
+
+### Added
+
+- **Automatic movement gear.** While moving out of combat, each job wears
+  the best speed piece found in your bags, using the conditions from the
+  Phoenix item tables (night, earth weather, Assault, below level 31).
+- **City movement.** The Kingdom, Republic and Federation Aketons go on in
+  their own nation's cities. `sets.MovementTown` adds extra pieces there.
+- **`sets.Costume`**, worn while a costume is active.
+- **`/lac fwd mygear`** saves a list of every equippable item you own to
+  `config/addons/luashitacast/my_gear.tsv`.
+
+### Fixed
+
+- Combat sets now equip. The engine never called `HandleEngaged`, so jobs
+  stayed in idle gear while fighting.
+- Main, Sub and Range are dropped from TP and weaponskill sets, because
+  changing them resets TP.
+- PUP keeps pet spell and pet weaponskill gear while you are engaged.
+- Rutter Sabatons removed as movement gear. They have no movement speed on
+  Phoenix.
+
 ## v3.1.0 - 2026-12-30
 
 ### Added

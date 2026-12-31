@@ -10,8 +10,10 @@ sets.Idle = {
     Back="Amemet Mantle +1", Waist="Warwolf Belt", Legs="Beast Trousers", Feet="Beast Gaiters",
     Main="Guttler", Sub="Pole Grip", Ammo="Pet Food Theta",
 };
-sets.Movement = { Feet="Rutter Sabatons" };
+sets.Movement = {};   -- speed gear you own is picked automatically; add pieces to force them
 sets.Mount    = {};   -- worn while riding; fill in what you like
+sets.MovementTown = {};   -- extra pieces while moving in a nation city
+sets.Costume  = {};   -- worn while in a costume
 sets.TP = {
     Head="Optical Hat", Neck="Peacock Amulet", Ear1="Brutal Earring", Ear2="Suppanomimi",
     Body="Beast Jackcoat +1", Hands="Beast Gloves", Ring1="Rajas Ring", Ring2="Sniper's Ring",

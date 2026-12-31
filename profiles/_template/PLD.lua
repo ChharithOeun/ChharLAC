@@ -82,8 +82,10 @@ sets.Idle = {
     Ammo    = "Fire Bomblet",            -- +Att; era ammo for tank slot
 };
 
-sets.Movement = { Feet = "Rutter Sabatons" };
+sets.Movement = {};   -- speed gear you own is picked automatically; add pieces to force them
 sets.Mount    = {};   -- worn while riding; fill in what you like
+sets.MovementTown = {};   -- extra pieces while moving in a nation city
+sets.Costume  = {};   -- worn while in a costume
 
 -- TP -- for tanking, focused on hate + defense while attacking
 sets.TP = {

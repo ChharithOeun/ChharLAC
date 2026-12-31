@@ -39,8 +39,10 @@ sets.Idle = {
     -- captured arrow/bullet to prevent clobber-every-tick on auto-range.
     Main="Kikoku", Ammo="Fire Bomblet",
 };
-sets.Movement = { Feet="Rutter Sabatons" };
+sets.Movement = {};   -- speed gear you own is picked automatically; add pieces to force them
 sets.Mount    = {};   -- worn while riding; fill in what you like
+sets.MovementTown = {};   -- extra pieces while moving in a nation city
+sets.Costume  = {};   -- worn while in a costume
 sets.TP = {
     Head="Walahra Turban", Neck="Peacock Amulet", Ear1="Brutal Earring", Ear2="Suppanomimi",
     Body="Hachiya Chainmail", Hands="Dusk Gloves", Ring1="Rajas Ring", Ring2="Sniper's Ring",
