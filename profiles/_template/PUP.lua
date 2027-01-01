@@ -59,7 +59,7 @@ local cfg = {
     frame         = '',     -- (legacy manual override)
     overdrive     = false,  -- toggle: Overdrive mindset (Wind-heavy for Sharpshot bursts)
     forceWS       = false,  -- toggle: WS-window override (fires forcing element 70-99% TP)
-    chharControl  = true,   -- toggle: auto-load/unload ChharControl sidecart with PUP.lua
+    chharControl  = true,   -- /lac fwd setup <name> also equips the ChharControl set
     petOilHp      = 'Automat. Oil +2',  -- HP restore item
 };
 
@@ -434,54 +434,16 @@ sets.PetHealing = {
 -- Event handlers
 -- ============================================================================
 
--- Session-level flag: PUP.lua's OnLoad fires on EVERY zone change, but we
--- only want to load the sidecar addons ONCE.  Flag survives inside the
--- Lua state until the addon chain is manually unloaded.
-_G.__chharPupSidecarsLoaded = _G.__chharPupSidecarsLoaded or false;
 
 profile.OnLoad = function()
     gSettings.AllowAddSet = true;
     Core.ensurePlugin('NoBlink');  -- anti-flicker across gear swaps
     Burden.hook();
     Burden.hookHUD();
-    -- Only load sidecars on the FIRST OnLoad of this session.  Subsequent
-    -- zone-triggered OnLoads skip the load commands -- no chat spam.
-    if (not _G.__chharPupSidecarsLoaded) then
-        AshitaCore:GetChatManager():QueueCommand(1, '/addon load chharmaton');
-        if (cfg.chharControl) then
-            AshitaCore:GetChatManager():QueueCommand(1, '/addon load chharcontrol');
-            if (cfg.preset and cfg.preset ~= '') then
-                AshitaCore:GetChatManager():QueueCommand(1,
-                    '/cc preset ' .. cfg.preset);
-            end
-        end
-        _G.__chharPupSidecarsLoaded = true;
-        Sub.echo("[Chharizard PUP] Profile loaded + sidecars initialized.");
-    else
-        Sub.echo("[Chharizard PUP] Profile reloaded (sidecars already running).");
-    end
 end
 
 profile.OnUnload = function()
     Burden.unhook();
-    -- OnUnload fires on BOTH zone change AND real job change.  To tell them
-    -- apart, check the player's current main job.  PUP == 18.
-    --   Main job still PUP  -> zone change, keep sidecars running
-    --   Main job != PUP     -> real job change, drop the sidecars so they're
-    --                          not sitting there consuming resources on WAR
-    local okP, player = pcall(gData.GetPlayer);
-    local mainJob = okP and player and (player.MainJob or player.MainJobId);
-    local isPupStill = (mainJob == 18 or mainJob == 'PUP');
-    if (not isPupStill) then
-        AshitaCore:GetChatManager():QueueCommand(1, '/addon unload chharmaton');
-        if (cfg.chharControl) then
-            AshitaCore:GetChatManager():QueueCommand(1, '/addon unload chharcontrol');
-        end
-        _G.__chharPupSidecarsLoaded = false;   -- so next PUP load re-fires
-        Sub.echo("[Chharizard PUP] Job change away from PUP -- sidecars unloaded.");
-    else
-        Sub.echo("[Chharizard PUP] Zone change -- sidecars left running.");
-    end
 end
 
 profile.HandleDefault = function()
@@ -1152,9 +1114,9 @@ profile.HandleCommand = function(args)
         if (pat.strobeFire) then
             Sub.echo('[PUP]   Fire maneuver gated on Strobe-ready (30s)');
         end
-        -- Notify ChharControl so it can equip/echo the matching attachment set.
+        -- ChharControl puts on the set saved under this name.
         if (cfg.chharControl) then
-            AshitaCore:GetChatManager():QueueCommand(1, '/cc preset ' .. name);
+            AshitaCore:GetChatManager():QueueCommand(1, '/cc equip ' .. name);
         end
         return;
     end

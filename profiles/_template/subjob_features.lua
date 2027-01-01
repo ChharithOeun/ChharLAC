@@ -57,6 +57,7 @@
 local M = {};
 
 -- ---------------------------------------------------------------------------
+-- Answers to your own /lac fwd commands are always shown.
 -- Log privacy: automation is SILENT by default so nothing gets written to
 -- the client's chat log file (Documents/My Games/FFXI/USER/<ID>/LOG/).
 -- Toggle at runtime with `/lac fwd verbose on|off`. When off, Sub.echo() and
@@ -67,7 +68,7 @@ local M = {};
 M.verbose = false;
 
 function M.echo(msg)
-    if (M.verbose) then print(msg); end
+    if (M.verbose or os.clock() < (rawget(_G, '__chharAskedUntil') or 0)) then print(msg); end
 end
 
 -- ---------------------------------------------------------------------------

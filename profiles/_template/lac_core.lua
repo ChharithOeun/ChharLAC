@@ -329,7 +329,12 @@ end
 -- ---------------------------------------------------------------------------
 -- Logging
 -- ---------------------------------------------------------------------------
+-- Chat stays quiet unless you asked: only the answer to a /lac fwd command
+-- (and what it sets off in the next few seconds) is printed.
+function Core.asked() return os.clock() < (rawget(_G, '__chharAskedUntil') or 0); end
+
 function Core.echo(fmt, ...)
+    if (not Core.asked()) then return; end
     local msg = (select('#', ...) > 0) and string.format(fmt, ...) or fmt;
     print(string.char(0x1F, 220) .. '[LAC] ' .. msg);
 end
@@ -2602,6 +2607,12 @@ function Core.install(profile, sets)
         if (not Core._throwAt and not gState.ForceSet) then keepAmmo(); end
         if (os.clock() < Core._sneakUntil) then gFunc.EquipSet(Core.OVERLAY_SNEAK); end
     end);
+
+    local jobCommand = profile.HandleCommand or Core.handleCommand;
+    profile.HandleCommand = function(args)
+        rawset(_G, '__chharAskedUntil', os.clock() + 3);
+        jobCommand(args);
+    end
 
     after('HandleMidcast', function()
         local spell = gData.GetAction();

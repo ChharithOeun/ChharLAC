@@ -1,5 +1,30 @@
 # Changelog
 
+## v4.0.0 - 2026-12-31
+
+### Changed
+
+- **Chat is quiet.** Addons print nothing on load, and job profiles only answer
+  the commands you type. Many `/lac fwd` commands on PUP used to print nothing
+  at all; they answer now.
+- **ChharControl 2.0** saves the exact head, frame and attachment in every slot
+  under any name, and equips it again from `/cc equip <name>` or its window. The
+  old one read functions that do not exist, so every set was saved empty.
+- **ChharTarget 2.0** uses a database made from the Phoenix server source: exact
+  placeholder ids, pop chances and respawn timers, with timers for kills you see.
+- **ChharBurst 2.0** shows the burst window and the best spell that still fits;
+  `/chb cast` casts it. Casting by itself is off unless you turn it on.
+- **ChharMaton** follows Phoenix burden rules, recognises Valoredge and Sharpshot
+  frames, and is included in the repo with its libraries.
+- All windows share one look, `addons/libs/chharui.lua`, taken from XIUI.
+- PUP no longer loads and unloads addons on every job change. Load them from
+  your startup script.
+
+### Removed
+
+- INSTALL-CHHARMATON.ps1 (DEPLOY-CHHARLAC.ps1 installs everything) and the old
+  ChharTarget wiki scrapers.
+
 ## v3.15.0 - 2026-12-31
 
 ### Added

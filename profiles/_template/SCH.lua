@@ -118,7 +118,7 @@ profile.OnLoad = function()
     Core.ensurePlugin('NoBlink');  -- anti-flicker across gear swaps
     Core.registerTrainer(schTrainer);
     if (not Sub.jobLive('SCH')) then
-        print("[Chharizard SCH] WARNING: SCH not yet unlocked on server '"..Sub.server..
+        Sub.echo("[Chharizard SCH] WARNING: SCH not yet unlocked on server '"..Sub.server..
               "' (WoTG content). Profile loaded but you can't play the job here.");
     end
     Sub.echo("[Chharizard SCH] loaded.");

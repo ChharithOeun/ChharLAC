@@ -42,6 +42,16 @@ Copy-Item -Recurse -Force $AddonSrc $AddonDest
 $count = (Get-ChildItem -Recurse -File $AddonDest | Measure-Object).Count
 Write-Host "  [1/3] Engine copied ($count files)" -ForegroundColor Green
 
+# 1b. Deploy the helper addons and the libraries they share
+foreach ($name in @('chharcontrol', 'chharmaton', 'chhartarget', 'chharburst', 'libs')) {
+    $src = Join-Path $RepoRoot "addons\$name"
+    if (-not (Test-Path $src)) { continue }
+    $dest = Join-Path $AshitaRoot "addons\$name"
+    if (-not (Test-Path $dest)) { New-Item -ItemType Directory -Path $dest | Out-Null }
+    Copy-Item -Recurse -Force "$src\*" $dest
+}
+Write-Host "        Helper addons and libraries copied" -ForegroundColor Green
+
 # 2. Mirror existing luashitacast config into chharlac config dir so
 #    profile folders (e.g. Chharizard_3679, Seahawks_12459, _template) work.
 if (Test-Path $ConfigSrc) {

@@ -1,380 +1,315 @@
 --[[
-ChharControl -- an Ashita v4 sidecart for ChharLAC's PUP profile.
+ChharControl -- save automaton setups by name and put them back on.
 
-Holds named automaton attachment sets (blm, whm, rdm, tank, turtle, meva,
-rng, rngtank, lvl60) that match the maneuver presets baked into PUP.lua.
-Loaded/unloaded automatically by PUP.lua's OnLoad/OnUnload hooks.
+A set is the exact head, frame and attachment in every slot, so rng, tank, whm,
+rdm, blm, turtle or any other name you like comes back the way you saved it.
 
-Credits: inspired by autocontrol (Nitrous/Nifim/Ricky Gall, 2013-2020).
-This is a native Ashita v4 reimplementation of the per-preset attachment-set
-workflow -- not a port of the original Windower code.
+  /cc                 show or hide the window; click a set to equip it.
+                      It hides by itself while the automaton is out.
+  /cc save <name>     save what the automaton wears now
+  /cc equip <name>    equip a set (/cc <name> works too)
+  /cc show [name]     list a set, or what is worn now
+  /cc list            list your sets
+  /cc delete <name>
+  /cc stop            stop equipping
+  /cc help
 
-Attachment-swap mechanics in Ashita v4:
-  * The game does not expose /attach as a client command, so ChharControl v1
-    ECHOES the attachment list for the active preset instead of swapping them
-    automatically. Open Pet Commands > Change Attachments (out of combat) and
-    equip from the list in the chat log.
-  * Full packet-driven auto-equip is on the roadmap -- it needs 0x102 packet
-    construction and server-side acceptance which varies between retail/era.
+The automaton must be deactivated to change equipment; that is a server rule.
+Changes go through the game's own equip function, one per second, and each one
+is checked before the next.
 
-Commands (prefix: /cc or /chharcontrol):
-  /cc preset <name>         Set active preset (also called by PUP.lua)
-  /cc preset                Show current preset + list
-  /cc equipset <name>       Alias: set preset + echo attachment list to equip
-  /cc list                  List all defined presets
-  /cc show <name>           Print the attachment list for <name>
-  /cc save <name>           Save currently-equipped attachments as <name>
-  /cc current               Print the automaton's currently-equipped set
-  /cc delete <name>         Remove a saved preset
-  /cc help                  Show help
+Reading the equipment in memory and the equip function come from PupSets by
+Sippius, which is based on BluSets by atom0s (GPL v3).
 ]]--
 
 addon.name     = 'chharcontrol';
 addon.author   = 'Chharizard';
-addon.version  = '1.0.0';
-addon.desc     = 'Named automaton attachment sets, sidecart to ChharLAC PUP.';
+addon.version  = '2.0.0';
+addon.desc     = 'Saves and equips automaton sets by name.';
 addon.commands = { '/chharcontrol', '/cc' };
 
 require('common');
-local chat = require('chat');
+local chat     = require('chat');
+local ffi      = require('ffi');
+local settings = require('settings');
+local ui       = require('chharui');
 
--- ----------------------------------------------------------------------------
--- Settings persistence (own-rolled, no dep on Ashita's settings lib which
--- varies in signature between Ashita versions).  We write a plain Lua file
--- next to the addon containing a `return { ... }` so loading is just dofile.
--- ----------------------------------------------------------------------------
-local function new_slot() return { head = '', frame = '', attachments = {} }; end
+ffi.cdef[[
+    typedef uint8_t (__cdecl *chhar_equipex_t)(uint8_t isSubJob, uint16_t jobType, uint16_t index, uint8_t id);
+]];
 
-local default_settings = {
-    active_preset = 'tank',
-    presets = {
-        blm     = new_slot(),
-        whm     = new_slot(),
-        rdm     = new_slot(),
-        tank    = new_slot(),
-        turtle  = new_slot(),
-        meva    = new_slot(),
-        rng     = new_slot(),
-        rngtank = new_slot(),
-        lvl60   = new_slot(),
-    },
-};
+local PUP         = 18;
+local SLOTS       = 14;            -- 1 head, 2 frame, 3 to 14 attachments
+local STEP        = 1.0;           -- seconds between changes
+local PATIENCE    = 4.0;           -- seconds to wait for the server to confirm one
+local TRIES       = 3;
+local FIRST_NAMES = { 'rng', 'tank', 'whm', 'rdm', 'blm', 'turtle' };
 
--- Serialize a Lua table (strings/numbers/bools/nested tables only) back to a
--- parseable source string.  Good enough for our settings shape.
-local function serialize(v, indent)
-    indent = indent or '';
-    local t = type(v);
-    if (t == 'nil') then return 'nil'; end
-    if (t == 'boolean' or t == 'number') then return tostring(v); end
-    if (t == 'string') then return string.format('%q', v); end
-    if (t == 'table') then
-        local lines = { '{' };
-        local pad = indent .. '  ';
-        -- array first
-        local n = #v;
-        for i = 1, n do
-            lines[#lines+1] = pad .. serialize(v[i], pad) .. ',';
-        end
-        -- then hash keys (skip numeric indices up to n)
-        for k, val in pairs(v) do
-            if (not (type(k) == 'number' and k >= 1 and k <= n and k == math.floor(k))) then
-                local key = (type(k) == 'string' and k:match('^[%a_][%w_]*$'))
-                    and k or ('[' .. serialize(k) .. ']');
-                lines[#lines+1] = pad .. key .. ' = ' .. serialize(val, pad) .. ',';
-            end
-        end
-        lines[#lines+1] = indent .. '}';
-        return table.concat(lines, '\n');
-    end
-    return 'nil';
-end
+local config = settings.load(T{ sets = T{}, window = true });
+settings.register('settings', 'chharcontrol_settings', function(s)
+    if (s) then config = s; end
+end);
 
-local function settings_path()
-    return AshitaCore:GetInstallPath()
-        .. 'config/addons/chharcontrol/settings.lua';
-end
+local function say(text) print(chat.header('ChharControl'):append(chat.message(text))); end
+local function complain(text) print(chat.header('ChharControl'):append(chat.error(text))); end
 
-local function ensure_dir()
-    local dir = AshitaCore:GetInstallPath() .. 'config/addons/chharcontrol';
-    -- Try to create; fail silently if it already exists.
-    os.execute('mkdir "' .. dir:gsub('/', '\\') .. '" 2>nul');
-end
+-- ---------------------------------------------------------------------------
+-- What the automaton wears
+-- ---------------------------------------------------------------------------
+local EQUIP_OFFSET = ashita.memory.find('FFXiMain.dll', 0, 'C1E1032BC8B0018D????????????B9????????F3A55F5E5B', 10, 0);
+local EQUIP_CALL   = ashita.memory.find('FFXiMain.dll', 0, '8B0D????????81EC9C00000085C95356570F??????????8B', 0, 0);
+local equipex      = EQUIP_CALL ~= 0 and ffi.cast('chhar_equipex_t', EQUIP_CALL) or nil;
 
-local function load_config()
-    local path = settings_path();
-    local f = io.open(path, 'r');
-    if (not f) then return default_settings; end
-    f:close();
-    local ok, loaded = pcall(dofile, path);
-    if (ok and type(loaded) == 'table') then
-        -- Merge: start from defaults, overlay loaded
-        for k, v in pairs(loaded) do default_settings[k] = v; end
-        if (not default_settings.presets) then
-            default_settings.presets = {};
-        end
-        -- Make sure every known preset slot exists even if the file is older
-        local known = {'blm','whm','rdm','tank','turtle','meva','rng','rngtank','lvl60'};
-        for _, name in ipairs(known) do
-            if (not default_settings.presets[name]) then
-                default_settings.presets[name] = new_slot();
-            end
-        end
-    end
-    return default_settings;
-end
+local worn = nil;          -- last setup the server sent
 
-local function save_config()
-    ensure_dir();
-    local path = settings_path();
-    local f, err = io.open(path, 'w');
-    if (not f) then
-        print(chat.header('ChharControl') .. chat.error('Save failed: ' .. tostring(err)));
-        return;
-    end
-    f:write('-- ChharControl settings -- auto-generated, safe to edit\n');
-    f:write('return ' .. serialize(default_settings) .. '\n');
-    f:close();
-end
-
-local config = load_config();
-
--- Preset descriptions (match PUP.lua).
-local preset_desc = {
-    blm     = 'Spiritreaver + Stormwaker  -- ice/ice/dark',
-    whm     = 'Soulsoother  + Stormwaker  -- water/light/dark',
-    rdm     = 'Stormwaker   + Stormwaker  -- dark/water/ice',
-    tank    = 'Valoredge    + Valoredge   -- earth/fire/light + Dark @ WS',
-    turtle  = 'Soulsoother  + Valoredge   -- light/water/earth + Fire on Strobe',
-    meva    = 'Soulsoother  + Harlequin   -- light/water/dark',
-    rng     = 'Sharpshot    + Sharpshot   -- wind/wind/fire + Thunder @ WS',
-    rngtank = 'Valoredge    + Sharpshot   -- light/fire/wind + Thunder @ WS',
-    lvl60   = 'Valoredge    + Valoredge   -- light/water/thunder + Dark @ WS (BCNM)',
-};
-local PRESET_NAMES = { 'blm','whm','rdm','tank','turtle','meva','rng','rngtank','lvl60' };
-
--- ----------------------------------------------------------------------------
--- Helpers
--- ----------------------------------------------------------------------------
-local function echo(msg)
-    print(chat.header('ChharControl') .. chat.message(msg));
-end
-
-local function err(msg)
-    print(chat.header('ChharControl') .. chat.error(msg));
-end
-
-local function is_pup()
+-- 'main', 'sub' or nil
+local function pupSlot()
     local player = AshitaCore:GetMemoryManager():GetPlayer();
-    if (player == nil) then return false; end
-    return player:GetMainJob() == 18;
+    if (player:GetMainJob() == PUP) then return 'main'; end
+    if (player:GetSubJob() == PUP) then return 'sub'; end
+    return nil;
 end
 
--- Read the currently-equipped automaton attachments from pet memory.
--- Returns a table { head='', frame='', attachments={...} } with resolved names.
-local function read_current_set()
-    local mm   = AshitaCore:GetMemoryManager();
-    local pet  = mm:GetPlayer();
-    if (not pet) then return nil; end
-
-    -- Pet attachments live under Player->Automaton* accessors in Ashita v4.
-    local head_id  = (pet.GetAutomatonHead  and pet:GetAutomatonHead())  or 0;
-    local frame_id = (pet.GetAutomatonFrame and pet:GetAutomatonFrame()) or 0;
-
-    local function att_name(id)
-        if (id == 0 or id == nil) then return ''; end
-        local item = AshitaCore:GetResourceManager():GetItemById(id);
-        return (item and item.Name and item.Name[1]) or ('ID:' .. tostring(id));
-    end
-
-    local set = {
-        head        = att_name(head_id),
-        frame       = att_name(frame_id),
-        attachments = {},
-    };
-    for i = 1, 12 do
-        local getter = pet['GetAutomatonAttachment' .. i];
-        local id = getter and getter(pet) or 0;
-        if (id and id > 0) then
-            set.attachments[#set.attachments + 1] = att_name(id);
-        end
-    end
-    return set;
+local function valid(set)
+    return set ~= nil and set[1] > 0 and set[1] < 0x20 and set[2] >= 0x20 and set[2] < 0x30;
 end
 
--- Pretty-print a preset to chat.
-local function print_set(name, s)
-    if (not s) then
-        err('Preset "' .. name .. '" is empty.');
-        return;
-    end
-    echo(string.format('%s  [%s + %s]', name,
-        s.head ~= '' and s.head or '(none)',
-        s.frame ~= '' and s.frame or '(none)'));
-    if (preset_desc[name]) then
-        echo('  ' .. preset_desc[name]);
-    end
-    if (#s.attachments == 0) then
-        echo('  (no attachments saved yet -- open Pet Commands > Change Attachments,');
-        echo('   equip the set you want, then run /cc save ' .. name .. ')');
-        return;
-    end
-    for i, att in ipairs(s.attachments) do
-        echo(string.format('  %2d. %s', i, att));
-    end
+local function fromMemory()
+    if (EQUIP_OFFSET == 0) then return nil; end
+    local base = ashita.memory.read_uint32(AshitaCore:GetPointerManager():Get('inventory'));
+    base = base ~= 0 and ashita.memory.read_uint32(base) or 0;
+    if (base == 0) then return nil; end
+    base = base + ashita.memory.read_uint32(EQUIP_OFFSET) + (pupSlot() == 'sub' and 0xA0 or 0x04);
+    local set = T{};
+    for i = 1, SLOTS do set[i] = ashita.memory.read_uint8(base + i - 1); end
+    return valid(set) and set or nil;
 end
 
-local function set_active_preset(name)
-    if (not config.presets[name]) then
-        err('Unknown preset: ' .. name);
-        err('Known: ' .. table.concat(PRESET_NAMES, ', '));
-        return false;
+local function current() return worn or fromMemory(); end
+
+ashita.events.register('packet_in', 'chharcontrol_packet', function(e)
+    if (e.id == 0x00A) then
+        worn = nil;
+    elseif (e.id == 0x044 and e.data:byte(0x04 + 1) == PUP) then
+        local set = T{};
+        for i = 1, SLOTS do set[i] = e.data:byte(0x08 + i); end
+        if (valid(set)) then worn = set; end
     end
-    config.active_preset = name;
-    save_config();
+end);
+
+local PARTS = {
+    [1] = 'Harlequin', [2] = 'Valoredge', [3] = 'Sharpshot', [4] = 'Stormwaker', [5] = 'Soulsoother', [6] = 'Spiritreaver',
+    [0x20] = 'Harlequin', [0x21] = 'Valoredge', [0x22] = 'Sharpshot', [0x23] = 'Stormwaker',
+};
+
+local function itemName(slot, id)
+    if (slot <= 2) then return (PARTS[id] or '?') .. (slot == 1 and ' head' or ' frame'); end
+    local item = AshitaCore:GetResourceManager():GetItemById(0x2100 + id);
+    return item and (item.Name[1]:gsub('%z.*$', '')) or ('item ' .. id);
+end
+
+local function attachmentCount(set)
+    local n = 0;
+    for i = 3, SLOTS do if (set[i] > 0) then n = n + 1; end end
+    return n;
+end
+
+-- "Sharpshot head, Sharpshot frame, 9 attachments"
+local function describe(set)
+    return string.format('%s, %s, %d attachments', itemName(1, set[1]), itemName(2, set[2]), attachmentCount(set));
+end
+
+local function same(a, b)
+    for i = 1, SLOTS do if (a[i] ~= b[i]) then return false; end end
     return true;
 end
 
--- ----------------------------------------------------------------------------
--- Command handler
--- ----------------------------------------------------------------------------
-ashita.events.register('command', 'chharcontrol_cmd', function(e)
+-- ---------------------------------------------------------------------------
+-- Equipping
+-- ---------------------------------------------------------------------------
+local job = nil;           -- { name, want, slot, id, sentAt, tries, skip, total }
+
+local function automatonOut()
+    local mm = AshitaCore:GetMemoryManager();
+    return mm:GetEntity():GetPetTargetIndex(mm:GetParty():GetMemberTargetIndex(0)) ~= 0;
+end
+
+-- The next slot to change, and what to put there.  Everything that has to come
+-- off goes first, so the new head and frame are on before new attachments need
+-- their element capacity.
+local function nextChange(have, want, skip)
+    for i = 3, SLOTS do
+        if (have[i] ~= 0 and have[i] ~= want[i] and not skip[i]) then return i, 0; end
+    end
+    for i = 1, SLOTS do
+        if (have[i] ~= want[i] and want[i] ~= 0 and not skip[i]) then return i, want[i]; end
+    end
+    return nil;
+end
+
+local function changesLeft(have, want)
+    local n = 0;
+    for i = 1, SLOTS do if (have[i] ~= want[i]) then n = n + 1; end end
+    return n;
+end
+
+local function startEquip(name)
+    local want = config.sets[name];
+    if (not want) then
+        complain(string.format('No set called %s yet. Put it on your automaton, then /cc save %s', name, name));
+        return;
+    end
+    if (not pupSlot()) then complain('You need to be on Puppetmaster, main or sub.'); return; end
+    if (not equipex) then complain('This game version is not supported for changing equipment. Saving still works.'); return; end
+    if (automatonOut()) then complain('Deactivate your automaton first.'); return; end
+    local have = current();
+    if (not have) then complain('Could not read your automaton yet. Open its equipment menu once, then try again.'); return; end
+    if (same(have, want)) then say(name .. ' is already on.'); return; end
+    job = { name = name, want = want, skip = {}, tries = 0, sentAt = 0, total = changesLeft(have, want) };
+end
+
+local function finish()
+    local missing = {};
+    for i in pairs(job.skip) do
+        if (job.want[i] ~= 0) then missing[#missing + 1] = itemName(i, job.want[i]); end
+    end
+    if (next(job.skip) == nil) then say(job.name .. ' equipped.');
+    elseif (#missing > 0) then complain(string.format('%s is on, except: %s', job.name, table.concat(missing, ', ')));
+    else complain(job.name .. ' is on, but something would not come off.'); end
+    job = nil;
+end
+
+local function work()
+    if (not job) then return; end
+    local have, now = current(), os.clock();
+    if (not have or not pupSlot()) then job = nil; return; end          -- zoned or changed job
+    if (automatonOut()) then
+        complain('Stopped: the automaton was activated.');
+        job = nil;
+        return;
+    end
+    if (now - job.sentAt < STEP) then return; end
+    if (job.slot and have[job.slot] ~= job.id and now - job.sentAt < PATIENCE) then return; end
+
+    if (job.slot and have[job.slot] ~= job.id) then                     -- the server did not take it
+        job.tries = job.tries + 1;
+        if (job.tries >= TRIES) then job.skip[job.slot], job.tries = true, 0; end
+    else
+        job.tries = 0;
+    end
+    job.slot, job.id = nextChange(have, job.want, job.skip);
+    if (not job.slot) then finish(); return; end
+    job.sentAt = now;
+    equipex(pupSlot() == 'sub' and 1 or 0, 0x1200, job.slot - 1, job.id);
+end
+
+-- ---------------------------------------------------------------------------
+-- Window
+-- ---------------------------------------------------------------------------
+-- The usual names first, then yours in alphabetical order.
+local function setNames()
+    local names, seen, extra = {}, {}, {};
+    for _, name in ipairs(FIRST_NAMES) do names[#names + 1] = name; seen[name] = true; end
+    for name in pairs(config.sets) do if (not seen[name]) then extra[#extra + 1] = name; end end
+    table.sort(extra);
+    for _, name in ipairs(extra) do names[#names + 1] = name; end
+    return names;
+end
+
+local WIDTH, ROW = 190, 17;
+local function draw()
+    if (not config.window or not pupSlot() or automatonOut()) then return; end   -- nothing to change while it is out
+    local names, have = setNames(), current();
+    local ok, err = ui.window('ChharControl', WIDTH, 20 + #names * ROW + (job and 14 or 0), function(dl, x, y, k)
+        local right = x + WIDTH * k;
+        ui.text(dl, 'Automaton sets', x, y, 12 * k);
+        y = y + 20 * k;
+        for _, name in ipairs(names) do
+            local set = config.sets[name];
+            local on = set and have and same(set, have);
+            local colour = (on and ui.LIME) or (not set and ui.DIM) or nil;
+            if (ui.button(dl, 'set_' .. name, name, x, y, WIDTH * k, ROW * k, 10 * k, colour) and set) then startEquip(name); end
+            local note = (on and 'On') or (set and (PARTS[set[2]] or '?') .. ' ' .. attachmentCount(set)) or 'empty';
+            ui.right(dl, note, right, y + 2 * k, 10 * k, on and ui.LIME or ui.DIM);
+            y = y + ROW * k;
+        end
+        if (job and have) then
+            ui.bar(dl, x, y + 4 * k, WIDTH * k, 6 * k, 1 - changesLeft(have, job.want) / math.max(1, job.total), ui.BLUE);
+        end
+    end);
+    if (not ok) then
+        config.window = false;
+        complain('Window turned off after an error: ' .. tostring(err));
+    end
+end
+
+ashita.events.register('d3d_present', 'chharcontrol_present', function()
+    work();
+    draw();
+end);
+
+-- ---------------------------------------------------------------------------
+-- Commands
+-- ---------------------------------------------------------------------------
+local HELP = {
+    '/cc -- show or hide the window; click a set to equip it',
+    '/cc save <name> -- save what the automaton wears now',
+    '/cc equip <name> -- equip a set',
+    '/cc show [name] -- list a set, or what is worn now',
+    '/cc list, /cc delete <name>, /cc stop',
+};
+
+local function listSet(title, set)
+    say(title .. ': ' .. itemName(1, set[1]) .. ', ' .. itemName(2, set[2]));
+    for i = 3, SLOTS do
+        if (set[i] > 0) then say(string.format('  %2d  %s', i - 2, itemName(i, set[i]))); end
+    end
+end
+
+ashita.events.register('command', 'chharcontrol_command', function(e)
     local args = e.command:args();
-    if (#args == 0) then return; end
-    local cmd = args[1]:lower();
-    if (cmd ~= '/chharcontrol' and cmd ~= '/cc') then return; end
-
+    if (#args == 0 or (args[1]:lower() ~= '/cc' and args[1]:lower() ~= '/chharcontrol')) then return; end
     e.blocked = true;
-    local sub = (args[2] or 'help'):lower();
+    local sub  = (args[2] or ''):lower();
+    local name = (args[3] or ''):lower();
 
-    -- Help ---------------------------------------------------------------
-    if (sub == 'help' or sub == '?') then
-        echo('/cc preset <name>     -- set active preset (' .. table.concat(PRESET_NAMES, '|') .. ')');
-        echo('/cc preset            -- show current + list descriptions');
-        echo('/cc equipset <name>   -- set preset + echo attachment list');
-        echo('/cc list              -- list all defined presets');
-        echo('/cc show <name>       -- print the attachment list for <name>');
-        echo('/cc save <name>       -- save CURRENTLY equipped as <name>');
-        echo('/cc current           -- print currently equipped on automaton');
-        echo('/cc delete <name>     -- erase a saved preset (resets to empty)');
-        return;
-    end
-
-    -- Preset -------------------------------------------------------------
-    if (sub == 'preset') then
-        if (not args[3]) then
-            echo('Active preset: ' .. (config.active_preset or '(none)'));
-            echo('Available:');
-            for _, n in ipairs(PRESET_NAMES) do
-                local s = config.presets[n];
-                local saved = (s and (s.head ~= '' or #s.attachments > 0)) and '*' or ' ';
-                echo(string.format('  %s %-8s -- %s', saved, n, preset_desc[n] or ''));
-            end
-            echo('  (* = user-saved content.  blanks need /cc save <name> to populate)');
-            return;
+    if (sub == '') then
+        config.window = not config.window;
+        settings.save();
+    elseif (sub == 'help') then
+        for _, line in ipairs(HELP) do say(line); end
+    elseif (sub == 'save') then
+        if (name == '') then complain('Give it a name, like /cc save rng'); return; end
+        if (not pupSlot()) then complain('You need to be on Puppetmaster, main or sub.'); return; end
+        local set = current();
+        if (not set) then complain('Could not read your automaton yet. Open its equipment menu once, then try again.'); return; end
+        local copy = T{};
+        for i = 1, SLOTS do copy[i] = set[i]; end
+        config.sets[name] = copy;
+        settings.save();
+        say(string.format('Saved %s: %s.', name, describe(copy)));
+    elseif (sub == 'equip') then
+        if (name == '') then complain('Which set? For example /cc equip rng'); return; end
+        startEquip(name);
+    elseif (sub == 'show') then
+        local set = name == '' and current() or config.sets[name];
+        if (set) then listSet(name == '' and 'Worn now' or name, set); else complain('Nothing saved as ' .. name .. '.'); end
+    elseif (sub == 'list') then
+        for _, n in ipairs(setNames()) do
+            say(string.format('%s: %s', n, config.sets[n] and describe(config.sets[n]) or 'empty'));
         end
-        local name = args[3]:lower();
-        if (set_active_preset(name)) then
-            echo('Active preset: ' .. name .. '  (' .. (preset_desc[name] or '') .. ')');
-            print_set(name, config.presets[name]);
-        end
-        return;
+    elseif (sub == 'delete') then
+        if (not config.sets[name]) then complain('Nothing saved as ' .. name .. '.'); return; end
+        config.sets[name] = nil;
+        settings.save();
+        say('Deleted ' .. name .. '.');
+    elseif (sub == 'stop') then
+        job = nil;
+    elseif (config.sets[sub]) then
+        startEquip(sub);
+    else
+        complain(string.format('No set or command called %s. Try /cc help', sub));
     end
-
-    -- Equipset (alias: set preset + print attachments to equip) ----------
-    if (sub == 'equipset' or sub == 'equip' or sub == 'e') then
-        if (not args[3]) then err('/cc equipset <name>'); return; end
-        local name = args[3]:lower();
-        if (not set_active_preset(name)) then return; end
-        local s = config.presets[name];
-        if (not s or (s.head == '' and #s.attachments == 0)) then
-            echo('Preset "' .. name .. '" has nothing saved yet.');
-            echo('Open Pet Commands > Change Attachments, equip the set,');
-            echo('then run: /cc save ' .. name);
-            return;
-        end
-        echo('Equip this set at the automaton NPC:');
-        print_set(name, s);
-        -- Future: auto-detach + attach loop here once packet injection is in.
-        return;
-    end
-
-    -- List ---------------------------------------------------------------
-    if (sub == 'list' or sub == 'setlist') then
-        echo('Preset slots:');
-        for _, n in ipairs(PRESET_NAMES) do
-            local s = config.presets[n];
-            local tag = (s and (s.head ~= '' or #s.attachments > 0))
-                and string.format('[%s + %s, %d atts]', s.head, s.frame, #s.attachments)
-                or '[empty]';
-            echo(string.format('  %-8s %s', n, tag));
-        end
-        return;
-    end
-
-    -- Show <name> --------------------------------------------------------
-    if (sub == 'show' or sub == 'attlist') then
-        local name = (args[3] or config.active_preset):lower();
-        print_set(name, config.presets[name]);
-        return;
-    end
-
-    -- Save <name> --------------------------------------------------------
-    if (sub == 'save' or sub == 'saveset') then
-        if (not is_pup()) then err('Must be on PUP (main job) to save.'); return; end
-        if (not args[3]) then err('/cc save <name>'); return; end
-        local name = args[3]:lower();
-        if (not config.presets[name]) then
-            err('Unknown preset slot: ' .. name
-             .. '  (known: ' .. table.concat(PRESET_NAMES, ', ') .. ')');
-            return;
-        end
-        local s = read_current_set();
-        if (not s) then err('Could not read automaton equipment.'); return; end
-        config.presets[name] = s;
-        save_config();
-        echo('Saved current automaton setup as "' .. name .. '":');
-        print_set(name, s);
-        return;
-    end
-
-    -- Current ------------------------------------------------------------
-    if (sub == 'current' or sub == 'cur') then
-        if (not is_pup()) then err('Must be on PUP to read automaton.'); return; end
-        local s = read_current_set();
-        if (not s) then err('Could not read automaton equipment.'); return; end
-        echo('Currently equipped on automaton:');
-        print_set('(current)', s);
-        return;
-    end
-
-    -- Delete -------------------------------------------------------------
-    if (sub == 'delete' or sub == 'del' or sub == 'clear') then
-        if (not args[3]) then err('/cc delete <name>'); return; end
-        local name = args[3]:lower();
-        if (not config.presets[name]) then err('Unknown preset: ' .. name); return; end
-        config.presets[name] = new_slot();
-        save_config();
-        echo('Cleared preset "' .. name .. '".');
-        return;
-    end
-
-    err('Unknown subcommand: ' .. sub .. '  (/cc help for list)');
 end);
 
--- ----------------------------------------------------------------------------
--- Settings reload hook (own-rolled; nothing to re-register)
--- ----------------------------------------------------------------------------
-
--- ----------------------------------------------------------------------------
--- Load / unload echo
--- ----------------------------------------------------------------------------
-ashita.events.register('load', 'chharcontrol_load', function()
-    echo('v' .. addon.version .. ' loaded.  Active preset: '
-      .. (config.active_preset or '(none)')
-      .. '  --  /cc help');
-end);
-
-ashita.events.register('unload', 'chharcontrol_unload', function()
-    save_config();
-end);
+ashita.events.register('unload', 'chharcontrol_unload', function() settings.save(); end);

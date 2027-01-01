@@ -1,9 +1,7 @@
 -- ============================================================================
 -- pup_burden.lua -- burden tracker and the ChharPUP window
 --
--- The window copies the look of XIUI: it reads your XIUI theme, font, colours
--- and scale, and uses the window art and status icons in the XIUI folder.
--- Without XIUI it draws a plain classic blue window.
+-- The look comes from addons/libs/chharui.lua, which copies your XIUI theme.
 --
 -- Burden rules, from the Phoenix server source:
 --   * Activating (or zoning with the automaton out) starts every element at 35.
@@ -19,6 +17,7 @@
 -- and the weaponskill uses up every Fire Maneuver.
 -- ============================================================================
 
+local ui = require('chharui');
 local B = {};
 
 local ELEMENTS = { 'fire', 'ice', 'wind', 'earth', 'thunder', 'water', 'light', 'dark' };
@@ -394,234 +393,30 @@ local function maneuverRecast()
 end
 
 -- ---------------------------------------------------------------------------
--- Look: taken from your XIUI settings
+-- Window
 -- ---------------------------------------------------------------------------
-local imgui = require('imgui');
-local ffi   = require('ffi');
-local d3d8  = require('d3d8');
-local WHITE = 0xFFFFFFFF;
-
-local function readTable(path)
-    local chunk = loadfile(path);
-    if (not chunk) then return nil; end
-    setfenv(chunk, { require = function() end, T = function(t) return t; end });
-    local ok, result = pcall(chunk);
-    return ok and type(result) == 'table' and result or nil;
-end
-
-local function loadLook()
-    local base = AshitaCore:GetInstallPath() .. 'config/addons/xiui/';
-    local char = readTable(string.format('%s%s_%s/settings.lua', base, tostring(gState.PlayerName), tostring(gState.PlayerId)));
-    local file = readTable(string.format('%sprofiles/%s.lua', base, char and char.currentProfile or 'Default'));
-    local user = file and file.userSettings or {};
-    local bar  = user.petBarAutomaton or {};
-    local cols = user.colorCustomization or {};
-    local col  = cols.petBarAutomaton or {};
-    local back = (cols.shared or {}).backgroundGradient or {};
-    return {
-        theme    = bar.backgroundTheme or 'Window1',
-        bg       = col.bgColor or 0xFFFFFFFF,
-        bgAlpha  = bar.backgroundOpacity or 1,
-        border   = col.borderColor or 0xFFFFFFFF,
-        bdAlpha  = bar.borderOpacity or 1,
-        text     = col.nameTextColor or 0xFFFFFFFF,
-        barBack  = { back.start or '#01122b', (back.enabled ~= false and back.stop) or back.start or '#061c39' },
-        barLine  = user.barBorderThickness or 1,
-        rounding = user.noBookendRounding or 4,
-        icons    = user.statusIconTheme or 'XIView',
-        font     = (user.fontFamily or 'Tahoma'):lower(),
-        bold     = (user.fontWeight or 'Bold') == 'Bold',
-        outline  = math.max(0, math.min(2, user.fontOutlineWidth or 1)),
-        scale    = user.globalScale or 1,
-        locked   = user.lockPositions == true,
-    };
-end
-
--- ARGB number, or '#rrggbb', to the ABGR number the draw list wants.
-local function colour(c, alpha)
-    local r, g, b, a;
-    if (type(c) == 'string') then
-        r, g, b, a = tonumber(c:sub(2, 3), 16), tonumber(c:sub(4, 5), 16), tonumber(c:sub(6, 7), 16), 255;
-    else
-        if (c < 0) then c = c + 0x100000000; end
-        a, r, g, b = math.floor(c / 0x1000000), math.floor(c / 0x10000) % 256, math.floor(c / 0x100) % 256, c % 256;
-    end
-    if (alpha) then a = math.floor(alpha * 255); end
-    return a * 0x1000000 + b * 0x10000 + g * 0x100 + r;
-end
-
--- Textures and fonts are kept across profile reloads; the game may still be
--- drawing them in the frame a reload happens.
-local cache = rawget(_G, '__chharPupArt');
-if (not cache) then
-    cache = {};
-    rawset(_G, '__chharPupArt', cache);
-end
-
-local function keep(key, make)
-    if (cache[key] == nil) then
-        local ok, result = pcall(make);
-        cache[key] = ok and result or false;
-    end
-    return cache[key] or nil;
-end
-
-local function texture(create)
-    local out = ffi.new('IDirect3DTexture8*[1]');
-    if (create(d3d8.get_device(), out) ~= ffi.C.S_OK) then return nil; end
-    local tex = d3d8.gc_safe_release(ffi.cast('IDirect3DTexture8*', out[0]));
-    return { hold = tex, id = tonumber(ffi.cast('uint32_t', tex)) };
-end
-
-local function picture(path)
-    local art = keep(path, function()
-        return texture(function(device, out)
-            return ffi.C.D3DXCreateTextureFromFileA(device, AshitaCore:GetInstallPath() .. 'addons/xiui/assets/' .. path, out);
-        end);
-    end);
-    return art and art.id;
-end
-
--- Top to bottom colour blend, built as a tiny bitmap like XIUI does.
-local function gradient(top, bottom)
-    local art = keep(top .. bottom, function()
-        local function rgb(c) return tonumber(c:sub(2, 3), 16), tonumber(c:sub(4, 5), 16), tonumber(c:sub(6, 7), 16); end
-        local r1, g1, b1 = rgb(top);
-        local r2, g2, b2 = rgb(bottom);
-        local rows = {};
-        for i = 0, 31 do                                  -- bitmaps are stored bottom row first
-            local t = 1 - i / 31;
-            rows[#rows + 1] = string.char(
-                math.floor(b1 + (b2 - b1) * t), math.floor(g1 + (g2 - g1) * t), math.floor(r1 + (r2 - r1) * t), 0);
-        end
-        local body = table.concat(rows);
-        local file = 'BM' .. struct.pack('LLL', 54 + #body, 0, 54)
-                  .. struct.pack('LLLHHLLLLLL', 40, 1, 32, 1, 24, 0, #body, 0, 0, 0, 0) .. body;
-        return texture(function(device, out)
-            return ffi.C.D3DXCreateTextureFromFileInMemory(device, file, #file, out);
-        end);
-    end);
-    return art and art.id;
-end
-
-local FONT_FILES = {
-    arial = { 'arial', 'arialbd' }, calibri = { 'calibri', 'calibrib' }, consolas = { 'consola', 'consolab' },
-    ['courier new'] = { 'cour', 'courbd' }, georgia = { 'georgia', 'georgiab' }, ['lucida console'] = { 'lucon', 'lucon' },
-    ['microsoft sans serif'] = { 'micross', 'micross' }, ['segoe ui'] = { 'segoeui', 'segoeuib' },
-    tahoma = { 'tahoma', 'tahomabd' }, ['times new roman'] = { 'times', 'timesbd' },
-    ['trebuchet ms'] = { 'trebuc', 'trebucbd' }, verdana = { 'verdana', 'verdanab' },
-};
-
-local look, font;
-local function loadFont()
-    local files = FONT_FILES[look.font] or FONT_FILES.tahoma;
-    local path = 'C:\\Windows\\Fonts\\' .. files[look.bold and 2 or 1] .. '.ttf';
-    return keep(path, function() return imgui.AddFontFromFileTTF(path, 20.0); end);
-end
-
--- XIUI draws text 2 pixels larger than its size setting.
-local function measure(text, size)
-    size = size + 2;
-    if (font and pcall(imgui.PushFont, font)) then
-        local width, line = imgui.CalcTextSize(text), imgui.GetTextLineHeight();
-        imgui.PopFont();
-        if (line > 0) then return width * size / line; end
-    end
-    return imgui.CalcTextSize(text) * size / imgui.GetTextLineHeight();
-end
-
-local function write(dl, text, x, y, size, c)
-    local f, o = font or imgui.GetFont(), look.outline;
-    if (o > 0) then
-        local black = colour(0xFF000000);
-        dl:AddText(f, size + 2, { x - o, y }, black, text);
-        dl:AddText(f, size + 2, { x + o, y }, black, text);
-        dl:AddText(f, size + 2, { x, y - o }, black, text);
-        dl:AddText(f, size + 2, { x, y + o }, black, text);
-    end
-    dl:AddText(f, size + 2, { x, y }, colour(c), text);
-end
-
-local function writeRight(dl, text, right, y, size, c) write(dl, text, right - measure(text, size), y, size, c); end
-
--- XIUI window art: a background and four corner pieces with 21 pixel lines.
-local function drawWindow(dl, x, y, w, h)
-    local pad, piece, cut = 8, 21, 21 / 491;
-    x, y, w, h = x - pad, y - pad, w + pad * 2, h + pad * 2;
-    local function art(name) return picture(string.format('backgrounds/%s-%s.png', look.theme, name)); end
-    if (look.theme == '-None-') then return; end
-    local bg = art('bg');
-    if (not bg) then                                      -- no XIUI: classic blue with light edges
-        dl:AddRectFilled({ x, y }, { x + w, y + h }, colour(0xE0242258));
-        dl:AddRectFilled({ x, y }, { x + w, y + 1 }, colour(0xFFC8C8DC));
-        dl:AddRectFilled({ x, y + h - 1 }, { x + w, y + h }, colour(0xFFC8C8DC));
-        return;
-    end
-    dl:AddImage(bg, { x, y }, { x + w, y + h }, { 0, 0 }, { 1, 1 }, colour(look.bg, look.bgAlpha));
-    local tint = colour(look.border, look.bdAlpha);
-    local function part(name, x1, y1, x2, y2, uv1, uv2)
-        local id = art(name);
-        if (id and x2 > x1 and y2 > y1) then dl:AddImage(id, { x1, y1 }, { x2, y2 }, uv1, uv2, tint); end
-    end
-    local left, top, right, bottom = x - 1, y - 1, x + w - piece + 1, y + h - piece + 1;
-    part('br', right, bottom, right + piece, bottom + piece, { 0, 0 }, { 1, 1 });
-    part('tr', right, top, right + piece, top + piece, { 0, 0 }, { 1, cut });
-    part('tr', right, top + piece, right + piece, bottom, { 0, cut }, { 1, 1 });
-    part('tl', left, top, left + piece, top + piece, { 0, 0 }, { cut, cut });
-    part('tl', left + piece, top, right, top + piece, { cut, 0 }, { 1, cut });
-    part('tl', left, top + piece, left + piece, bottom, { 0, cut }, { cut, 1 });
-    part('bl', left, bottom, left + piece, bottom + piece, { 0, 0 }, { cut, 1 });
-    part('bl', left + piece, bottom, right, bottom + piece, { cut, 0 }, { 1, 1 });
-end
-
-local function drawBar(dl, x, y, w, h, fill, colours)
-    local all = ImDrawFlags_RoundCornersAll or ImDrawCornerFlags_All or 15;
-    local function strip(width, c)
-        local id = gradient(c[1], c[2]);
-        if (id) then dl:AddImageRounded(id, { x, y }, { x + width, y + h }, { 0, 0 }, { 1, 1 }, WHITE, look.rounding, all);
-        else dl:AddRectFilled({ x, y }, { x + width, y + h }, colour(c[2]), look.rounding, all); end
-    end
-    strip(w, look.barBack);
-    if (fill > 0) then strip(math.max(2, w * math.min(1, fill)), colours); end
-    if (look.barLine > 0) then
-        local o = look.barLine / 2 + 0.5;
-        dl:AddRect({ x - o, y - o }, { x + w + o, y + h + o }, colour(look.barBack[1]), look.rounding + o, all, look.barLine);
-    end
-end
-
-local SAFE   = { '#9abb5a', '#bfe07d' };
-local WARN   = { '#d9a441', '#f5d77a' };
-local DANGER = { '#e26c6c', '#fa9c9c' };
-local GOLD, RED, DIM = 0xFFF5D77A, 0xFFFA9C9C, 0xFFB4B4C8;
+local GOLD, RED, DIM = ui.GOLD, ui.PINK, ui.DIM;
 
 local function icon(dl, elem, x, y, size, alpha)
-    local id = picture(string.format('status/%s/%d.png', look.icons, MANEUVER_BUFF + INDEX[elem]))
-            or picture(string.format('status/XIView/%d.png', MANEUVER_BUFF + INDEX[elem]));
-    if (id) then dl:AddImage(id, { x, y }, { x + size, y + size }, { 0, 0 }, { 1, 1 }, colour(0xFFFFFFFF, alpha or 1));
-    else write(dl, elem:sub(1, 1):upper() .. elem:sub(2, 2), x, y, size * 0.6, look.text); end
+    if (not ui.status(dl, MANEUVER_BUFF + INDEX[elem], x, y, size, alpha)) then
+        ui.text(dl, elem:sub(1, 1):upper() .. elem:sub(2, 2), x, y, size * 0.6);
+    end
 end
 
 local function title(elem) return elem:sub(1, 1):upper() .. elem:sub(2); end
 
--- Draws the whole window at x, y and returns its size.
-local function drawContent(dl, x, y, pet)
-    local k = look.scale;
-    local width, row, height = 190 * k, 17 * k, 0;
-    local counts, total, overloaded = readBuffs();
-    local list = activeManeuvers(counts);
-    local ws, bonus, cue = B.nextWeaponskill(pet, counts, list);
-    local line = 15 * k;
-    height = 18 * k + 28 * k + 14 * k + row * 4 + (ws and 18 * k or 0) + 6 * k + line * 3;
-    drawWindow(dl, x, y, width, height);
+local WIDTH, ROW, LINE = 190, 17, 15;
+local function drawContent(dl, x, y, k, pet, counts, overloaded, list, ws, bonus, cue)
+    local width, row, line = WIDTH * k, ROW * k, LINE * k;
 
     -- Title and maneuver recast
-    write(dl, 'Maneuvers', x, y, 12 * k, look.text);
+    ui.text(dl, 'Maneuvers', x, y, 12 * k);
     local recast = maneuverRecast();
     if (overloaded) then
         local left = (S.overloadUntil or 0) - os.clock();
-        writeRight(dl, left > 0 and string.format('Overload %ds', math.ceil(left)) or 'Overload', x + width, y + 1 * k, 10 * k, RED);
-    elseif (recast > 0) then writeRight(dl, string.format('%ds', math.ceil(recast)), x + width, y + 1 * k, 10 * k, DIM);
-    else writeRight(dl, 'Ready', x + width, y + 1 * k, 10 * k, 0xFFBFE07D); end
+        ui.right(dl, left > 0 and string.format('Overload %ds', math.ceil(left)) or 'Overload', x + width, y + 1 * k, 10 * k, RED);
+    elseif (recast > 0) then ui.right(dl, string.format('%ds', math.ceil(recast)), x + width, y + 1 * k, 10 * k, DIM);
+    else ui.right(dl, 'Ready', x + width, y + 1 * k, 10 * k, 0xFFBFE07D); end
     y = y + 18 * k;
 
     -- Three slots with time left
@@ -630,28 +425,27 @@ local function drawContent(dl, x, y, pet)
         if (slot) then
             icon(dl, slot.elem, sx, y, 22 * k);
             if (slot.left) then
-                write(dl, string.format('%ds', math.ceil(slot.left)), sx + 26 * k, y + 4 * k, 10 * k,
-                    slot.left <= 10 and GOLD or look.text);
+                ui.text(dl, string.format('%ds', math.ceil(slot.left)), sx + 26 * k, y + 4 * k, 10 * k,
+                    slot.left <= 10 and GOLD or nil);
             end
         else
-            dl:AddRect({ sx + 1, y + 1 }, { sx + 21 * k, y + 21 * k }, colour(0xFFFFFFFF, 0.25), 4,
-                ImDrawFlags_RoundCornersAll or ImDrawCornerFlags_All or 15, 1);
+            ui.slot(dl, sx, y, 22 * k);
         end
     end
     y = y + 28 * k;
 
     -- Burden: how full each element is, and the overload chance of one more
-    write(dl, 'Overload risk', x, y - 1 * k, 9 * k, DIM);
+    ui.text(dl, 'Overload risk', x, y - 1 * k, 9 * k, DIM);
     y = y + 14 * k;
     local cell = (width - 10 * k) / 2;
     for i, elem in ipairs(ELEMENTS) do
         local cx = x + ((i - 1) % 2) * (cell + 10 * k);
         local cy = y + math.floor((i - 1) / 2) * row;
         local risk = B.risk(elem);
-        local colours = (risk == 0 and SAFE) or (risk <= 20 and WARN) or DANGER;
+        local colours = (risk == 0 and ui.GREEN) or (risk <= 20 and ui.YELLOW) or ui.RED;
         icon(dl, elem, cx, cy, 14 * k, counts[elem] and 1 or 0.75);
-        drawBar(dl, cx + 18 * k, cy + 4 * k, cell - 50 * k, 6 * k, S.burden[elem] / limit(), colours);
-        writeRight(dl, risk .. '%', cx + cell, cy + 1 * k, 10 * k, risk == 0 and look.text or (risk <= 20 and GOLD or RED));
+        ui.bar(dl, cx + 18 * k, cy + 4 * k, cell - 50 * k, 6 * k, S.burden[elem] / limit(), colours);
+        ui.right(dl, risk .. '%', cx + cell, cy + 1 * k, 10 * k, risk > 0 and (risk <= 20 and GOLD or RED) or nil);
     end
     y = y + row * 4;
 
@@ -660,53 +454,42 @@ local function drawContent(dl, x, y, pet)
         if (cue) then
             local glow = 0.65 + 0.35 * math.sin(os.clock() * 8);
             local text = cue == 'fire' and 'Use Fire now!' or ('Use ' .. title(cue) .. ', then Fire');
-            write(dl, text, x, y + 3 * k, 12 * k, 0xFFF5D77A - math.floor((1 - glow) * 0x50) * 0x10101);
-            writeRight(dl, string.format('TP %d%%', math.floor(pet.TP / 10)), x + width, y + 4 * k, 10 * k, look.text);
+            ui.text(dl, text, x, y + 3 * k, 12 * k, 0xFFF5D77A - math.floor((1 - glow) * 0x50) * 0x10101);
+            ui.right(dl, string.format('TP %d%%', math.floor(pet.TP / 10)), x + width, y + 4 * k, 10 * k);
         else
-            write(dl, 'Next: ' .. ws, x, y + 4 * k, 10 * k, look.text);
+            ui.text(dl, 'Next: ' .. ws, x, y + 4 * k, 10 * k);
             if (bonus) then
                 local plus = (S.attach[OPTIC_FIBER] or S.attach[OPTIC_FIBER_2]) and '+' or '';
-                writeRight(dl, string.format('Fire x%s%s', tostring(bonus), plus), x + width, y + 4 * k, 10 * k, GOLD);
+                ui.right(dl, string.format('Fire x%s%s', tostring(bonus), plus), x + width, y + 4 * k, 10 * k, GOLD);
             end
         end
         y = y + 18 * k;
     end
 
     -- Last action, then the last hit of each kind
-    dl:AddRectFilled({ x, y + 3 * k }, { x + width, y + 3 * k + 1 }, colour(0xFFFFFFFF, 0.2));
+    ui.line(dl, x, y + 3 * k, width);
     y = y + 6 * k;
     local function hitColour(hit)
-        return (hit.strong and GOLD) or (hit.heal and 0xFFBFE07D) or (hit.missed and DIM) or look.text;
+        return (hit.strong and GOLD) or (hit.heal and 0xFFBFE07D) or (hit.missed and DIM) or nil;
     end
     local last = S.lastAction;
-    write(dl, last and 'Last: ' .. last.name or 'Last: -', x, y, 10 * k, last and look.text or DIM);
+    ui.text(dl, last and 'Last: ' .. last.name or 'Last: -', x, y, 10 * k, not last and DIM or nil);
     if (last) then
         local right = x + width;
         if (last.chain > 0) then                              -- skillchain damage goes after the hit
             local chain = ' +' .. last.chain .. ' SC';
-            writeRight(dl, chain, right, y, 10 * k, GOLD);
-            right = right - measure(chain, 10 * k);
+            ui.right(dl, chain, right, y, 10 * k, GOLD);
+            right = right - ui.measure(chain, 10 * k);
         end
-        writeRight(dl, last.hit.text, right, y, 10 * k, hitColour(last.hit));
+        ui.right(dl, last.hit.text, right, y, 10 * k, hitColour(last.hit));
     end
     for i, kind in ipairs({ { 'Melee', 'melee' }, { 'Ranged', 'ranged' }, { 'Magic', 'magic' }, { 'WS', 'ws' } }) do
         local cx = x + ((i - 1) % 2) * (cell + 10 * k);
         local cy = y + line * (1 + math.floor((i - 1) / 2));
         local hit = S.hits[kind[2]];
-        write(dl, kind[1], cx, cy, 10 * k, DIM);
-        writeRight(dl, hit and hit.text or '-', cx + cell, cy, 10 * k, hit and hitColour(hit) or DIM);
+        ui.text(dl, kind[1], cx, cy, 10 * k, DIM);
+        ui.right(dl, hit and hit.text or '-', cx + cell, cy, 10 * k, hit and hitColour(hit) or (not hit and DIM) or nil);
     end
-    return width, height;
-end
-
--- Hidden during cutscenes and NPC dialogue, and when you hide the game interface.
-local EVENT_ACTIVE = ashita.memory.find('FFXiMain.dll', 0, 'A0????????84C0741AA1????????85C0741166A1????????663B05????????0F94C0C3', 0, 0);
-local UI_HIDDEN    = ashita.memory.find('FFXiMain.dll', 0, '8B4424046A016A0050B9????????E8????????F6D81BC040C3', 0, 0);
-local function interfaceHidden()
-    local event  = EVENT_ACTIVE ~= 0 and ashita.memory.read_uint32(EVENT_ACTIVE + 1) or 0;
-    if (event ~= 0 and ashita.memory.read_uint8(event) == 1) then return true; end
-    local hidden = UI_HIDDEN ~= 0 and ashita.memory.read_uint32(UI_HIDDEN + 10) or 0;
-    return hidden ~= 0 and ashita.memory.read_uint8(hidden + 0xB4) == 1;
 end
 
 local function renderHUD()
@@ -717,23 +500,18 @@ local function renderHUD()
         return;
     end
     if (not S.out) then S.out = true; setAll(START_BURDEN); end      -- it was already out
-    if (interfaceHidden()) then return; end
     decay();
-
-    local flags = bit.bor(ImGuiWindowFlags_NoDecoration, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoBackground,
-        ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoBringToFrontOnFocus,
-        look.locked and ImGuiWindowFlags_NoMove or 0);
-    if (imgui.Begin('ChharPUP', true, flags)) then
-        local x, y = imgui.GetCursorScreenPos();
-        local ok, w, h = pcall(drawContent, imgui.GetBackgroundDrawList(), x, y, pet);
-        if (ok) then
-            imgui.Dummy({ w, h });
-        else
-            B.visible = false;                                       -- say it once, not every frame
-            print('[ChharPUP] window turned off after an error: ' .. tostring(w));
-        end
+    local counts, _, overloaded = readBuffs();
+    local list = activeManeuvers(counts);
+    local ws, bonus, cue = B.nextWeaponskill(pet, counts, list);
+    local height = 18 + 28 + 14 + ROW * 4 + (ws and 18 or 0) + 6 + LINE * 3;
+    local ok, err = ui.window('ChharPUP', WIDTH, height, function(dl, x, y, k)
+        drawContent(dl, x, y, k, pet, counts, overloaded, list, ws, bonus, cue);
+    end);
+    if (not ok) then
+        B.visible = false;                                           -- say it once, not every frame
+        print('[ChharPUP] window turned off after an error: ' .. tostring(err));
     end
-    imgui.End();
 end
 
 -- ---------------------------------------------------------------------------
@@ -744,8 +522,6 @@ function B.hook()
 end
 
 function B.hookHUD()
-    look = loadLook();
-    font = loadFont();
     ashita.events.register('d3d_present', 'chhar_pup_burden_hud', renderHUD);
 end
 

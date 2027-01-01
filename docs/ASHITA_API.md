@@ -175,7 +175,7 @@ Verified from chains, chharmaton, equipmon, craftbook:
 - `.Index` — resource index (same number you pass to `HasSpell`)
 - `.Id` — spell / ability / item id (`chains:1203+`)
 - `.Name` — `string[]`, indexed by language slot (`.Name[1]` is EN) (equipmon:211+, craftbook/db.lua:474)
-- `.LevelRequired` — `int[]`, indexed by **job id**; `-1` or `0` for jobs that can't learn it. Used in chharburst:185-186.
+- `.LevelRequired` — `int[]`, indexed by **job id + 1**; `-1` or `0` for jobs that can't learn it. Used in chharburst:185-186.
 - `.RecastTimerId` — for abilities; the slot id used by IRecast (chharmaton:506)
 - `.ManaCost`, `.CastTime`, `.RecastTime`, `.Skill`, `.Element` — present on ISpell; not all verified by name in sampled sources, treat exact names as **unverified** unless you see them used.
 

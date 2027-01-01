@@ -1,344 +1,921 @@
---[[
-ChharTarget -- PH / NM database.
-
-Each entry carries rich metadata (see ChharTarget README for schema):
-    pops, ph_hex_ids, ph_hex_ids_retail, location, respawn_sec,
-    window_sec, conditions, widescan, notes, nm (bool).
-
-Hex-ID matching tiers:
-    ph_hex_ids         -- confirmed PH on THIS server (user-learned or auto-learned)
-    ph_hex_ids_retail  -- what BG-Wiki says; shown as "retail-match" tier,
-                          since many era servers preserve retail IDs (LSB-based)
-
-Verified data below cross-referenced BG-Wiki + FFXIclopedia during build.
-To add more without manual editing, run WIKI-SCRAPE.ps1 on your Windows side.
-]]--
-
-local PH = {}
-
 -- ============================================================================
--- CLASSIC CAMP LOTTERIES (verified BG-Wiki + FFXIclopedia)
--- ============================================================================
-
--- NOTE on timers:
---   PH entries use respawn_sec = NORMAL MOB RESPAWN (5 min standard; Yagudo
---   can be 12 min; etc).  That's how long until the PH mob you killed
---   comes back, with another chance to roll into the NM.
---   NM entries use respawn_sec = NM-WINDOW-OPENS-AT (minimum time after
---   NM's ToD before it CAN pop again).  window_sec = length of that window.
-
-PH['rock lizard'] = {
-    pops              = { 'Leaping Lizzy' },
-    ph_hex_ids_retail = { 0x17B },
-    location          = 'South Gustaberg (E-8)/(F-8), rock pillar at F-8',
-    respawn_sec       = 300,            -- 5 min PH mob respawn
-    conditions        = 'Lottery; kill PH only, do not clear the whole group',
-    widescan          = 'first group of five Rock Lizards. The bottom lizard is the placeholder',
-    notes             = 'Lizzy hex = 0x17C; two possible spawn spots on widescan',
-};
-
-PH['damselfly'] = {
-    pops              = { 'Valkurm Emperor' },
-    ph_hex_ids_retail = { 0x14A },
-    location          = 'Valkurm Dunes (E-8/9)/(F-8/9)',
-    respawn_sec       = 300,            -- 5 min PH mob respawn
-    conditions        = 'Lottery; standard 5 min respawn',
-    widescan          = 'Damselfly group of 4 between Snippers and Thread Leeches, half way down the list',
-    notes             = 'Emperor hex = 0x14E',
-};
-
-PH['forest hare'] = {
-    pops              = { 'Jaggedy-Eared Jack' },
-    ph_hex_ids_retail = { 0x126 },
-    location          = 'West Ronfaure (G-9)/(H-9)',
-    respawn_sec       = 300,            -- 5 min standard mob respawn
-    conditions        = 'Lottery',
-    widescan          = '3rd Forest Hare in bottom group of 3 (near G/H-9 border); above a Carrion Worm',
-    notes             = 'At night, Enchanted Bones appear above the hare group in widescan',
-};
-
--- ============================================================================
--- RoZ / MID-LEVEL CAMP LOTTERIES (verified BG-Wiki + FFXIclopedia)
--- ============================================================================
-
-PH['yagudo drummer'] = {
-    pops              = { 'Mee Deggi the Punisher' },
-    location          = 'Castle Oztroja (H-8)/(I-8), ground floor N courtyard, Map 7',
-    respawn_sec       = 720,            -- 12 min (Yagudo have long respawn)
-    conditions        = 'Lottery; either Drummer OR Interrogator rolls for Mee Deggi',
-    widescan          = 'between Yagudo Elemental and Yagudo Zealot (below Mee Deggi in widescan)',
-};
-PH['yagudo interrogator'] = {
-    pops              = { 'Mee Deggi the Punisher' },
-    location          = 'Castle Oztroja (H-8)/(I-8), ground floor N courtyard, Map 7',
-    respawn_sec       = 720,            -- 12 min
-    conditions        = 'Lottery; alternate PH for Mee Deggi',
-};
-
-PH['flying manta'] = {
-    pops              = { 'Lord of Onzozo' },
-    location          = 'Labyrinth of Onzozo (H-8), single Flying Manta',
-    respawn_sec       = 300,            -- 5 min standard respawn
-    conditions        = 'Lottery; PH rages ~10 min after spawn, consider sleeping',
-    notes             = 'Only one Flying Manta in zone -- the hex IS the real PH',
-};
-
-PH['snipper'] = {
-    pops              = { 'Hurkan' },
-    location          = 'Qufim Island',
-    respawn_sec       = 300,            -- 5 min standard
-    conditions        = 'Lottery',
-};
-
-PH['stroper'] = {
-    pops              = { 'Mindseeker' },
-    location          = 'Yuhtunga Jungle',
-    respawn_sec       = 300,            -- 5 min standard
-    conditions        = 'Lottery',
-};
-
--- ============================================================================
--- KNOWN NM TARGETS (world spawn / timed / pop-item -- no PH)
--- Shown as cyan [NM target: X] when you have one targeted.  ToD countdown
--- works on these too, using the user-set respawn_sec as the window.
--- ============================================================================
-
--- Timed-spawn mid-tier NMs
-PH['argus'] = {
-    pops=nil, nm=true,
-    location='Maze of Shakhrami (K-8)/(J-9), small room through J-8 hallway',
-    respawn_sec=3600, window_sec=3600,
-    conditions='Timed spawn 1-2 hr window; alternates with Leech King (one or the other)',
-};
-PH['leech king'] = {
-    pops=nil, nm=true,
-    location='Maze of Shakhrami',
-    respawn_sec=3600, window_sec=3600,
-    conditions='Timed; alternates with Argus',
-};
-PH['steelfleece baldarich'] = {
-    pops=nil, nm=true,
-    location='Konschtat Highlands (H-6) to (I-8), W of Crag of Dem',
-    respawn_sec=75600, window_sec=10800,
-    conditions='Timed 21-24 hr; often pops ~30min before/after Rampaging Ram',
-};
-PH['rampaging ram'] = {
-    pops=nil, nm=true,
-    location='Konschtat Highlands',
-    respawn_sec=75600,
-    conditions='Timed; shares area with Steelfleece Baldarich',
-};
-
--- Ground kings / HNMs
-PH['king behemoth']   = { pops=nil, nm=true, respawn_sec=75600, window_sec=10800,
-    location='Behemoth\'s Dominion', conditions='21 hr window after ToD; cutscene spawn' };
-PH['behemoth']        = { pops=nil, nm=true, respawn_sec=75600, window_sec=10800,
-    location='Behemoth\'s Dominion' };
-PH['nidhogg']         = { pops=nil, nm=true, respawn_sec=75600, window_sec=36000,
-    location='Dragon\'s Aery', conditions='Shares spawn with Fafnir (random pick)' };
-PH['fafnir']          = { pops=nil, nm=true, respawn_sec=75600, window_sec=36000,
-    location='Dragon\'s Aery', conditions='Shares spawn with Nidhogg (random pick)' };
-PH['adamantoise']     = { pops=nil, nm=true, respawn_sec=75600,
-    location='Qufim Island', conditions='Timed ground spawn' };
-PH['aspidochelone']   = { pops=nil, nm=true, respawn_sec=75600,
-    location='Cape Teriggan' };
-PH['serket']          = { pops=nil, nm=true, respawn_sec=75600,
-    location='Palborough Mines', conditions='Timed ground spawn' };
-PH['king vinegarroon']= { pops=nil, nm=true, respawn_sec=75600,
-    location='Western Altepa Desert' };
-PH['simurgh']         = { pops=nil, nm=true, respawn_sec=75600,
-    location='Western Altepa Desert' };
-PH['charybdis']       = { pops=nil, nm=true, respawn_sec=75600,
-    location='Open sea / Sea Serpent Grotto' };
-PH['lord of onzozo']  = { pops=nil, nm=true, respawn_sec=57600, window_sec=28800,
-    location='Labyrinth of Onzozo (H-8)',
-    conditions='Lottery off Flying Manta; 16-24+ hr window' };
-PH['faust']           = { pops=nil, nm=true, respawn_sec=10800,
-    location='Garlaige Citadel', conditions='Timed; see BG-Wiki for pop conditions' };
-
--- Famous starter / mid-tier NMs -- named entries so when you target the NM
--- directly you get its spawn-window info.  respawn_sec = NM-WINDOW-OPENS-AT.
-PH['leaping lizzy']   = { pops=nil, nm=true, respawn_sec=300, window_sec=14100,
-    location='South Gustaberg (E-8)/(F-8)',
-    conditions='Lottery off Rock Lizard; 5min-4hr NM window' };
-PH['valkurm emperor'] = { pops=nil, nm=true, respawn_sec=900,
-    location='Valkurm Dunes (E-8/9)/(F-8/9)',
-    conditions='Lottery off Damselfly; 15min min NM window after ToD' };
-PH['jaggedy-eared jack']= { pops=nil, nm=true, respawn_sec=3000, window_sec=3600,
-    location='West Ronfaure (G-9)/(H-9)',
-    conditions='Lottery off Forest Hare; 50min min NM window after ToD' };
-PH['mee deggi the punisher']={ pops=nil, nm=true, respawn_sec=3000, window_sec=18600,
-    location='Castle Oztroja (H-8)/(I-8)',
-    conditions='Lottery off Drummer/Interrogator; 50min-6hr NM window' };
-PH['hurkan']          = { pops=nil, nm=true, respawn_sec=3600,
-    location='Qufim Island',
-    conditions='Lottery off Snipper' };
-PH['mindseeker']      = { pops=nil, nm=true, respawn_sec=3600,
-    location='Yuhtunga Jungle',
-    conditions='Lottery off Stroper' };
-
--- ============================================================================
--- Public API
--- ============================================================================
-
-local M = {}
-
-function M.lookup(mobName)
-    if (not mobName or mobName == '') then return nil; end
-    return PH[mobName:lower()];
-end
-
-function M.count()
-    local n = 0;
-    for _ in pairs(PH) do n = n + 1; end
-    return n;
-end
-
-function M.isExactPH(entry, hexIndex)
-    if (not entry or not entry.ph_hex_ids or not hexIndex) then return false; end
-    for _, id in ipairs(entry.ph_hex_ids) do
-        if (id == hexIndex) then return true; end
-    end
-    return false;
-end
-
-function M.fmtDuration(sec)
-    if (not sec or sec <= 0) then return '-'; end
-    local h = math.floor(sec / 3600);
-    local m = math.floor((sec % 3600) / 60);
-    local s = sec % 60;
-    if (h > 0) then return string.format('%dh %02dm', h, m); end
-    if (m > 0) then return string.format('%dm %02ds', m, s); end
-    return s .. 's';
-end
-
-function M.add(phName, nmName)
-    if (not phName or not nmName) then return; end
-    local key = phName:lower();
-    PH[key] = PH[key] or { pops = {} };
-    PH[key].pops = PH[key].pops or {};
-    table.insert(PH[key].pops, nmName);
-end
-
-function M.learn(phKey, hexId)
-    if (not phKey or not hexId) then return; end
-    local k = phKey:lower();
-    PH[k] = PH[k] or { pops = {} };
-    PH[k].ph_hex_ids = PH[k].ph_hex_ids or {};
-    for _, id in ipairs(PH[k].ph_hex_ids) do
-        if (id == hexId) then return; end
-    end
-    table.insert(PH[k].ph_hex_ids, hexId);
-end
-
-function M.setRange(phKey, lo, hi)
-    if (not phKey or not lo or not hi) then return; end
-    local k = phKey:lower();
-    PH[k] = PH[k] or { pops = {} };
-    PH[k].hex_range = { lo, hi };
-end
-
-function M.inRange(entry, hex)
-    if (not entry or not entry.hex_range or not hex) then return false; end
-    return hex >= entry.hex_range[1] and hex <= entry.hex_range[2];
-end
-
-function M.each(fn)
-    for k, v in pairs(PH) do fn(k, v); end
-end
-
--- Overlay zone + mob_ids from checkmate's Phoenix-authoritative data.
--- Rules:
---   * Existing PH entries keep their user-authored fields (pops, hex ids,
---     location, notes, widescan, etc).  We only ADD zone + mob_ids +
---     checkmate_name when they're missing.
---   * NMs that exist in checkmate but not in PH{} get a stub entry so
---     ChharTarget at least knows their zone.  These stubs set `nm=true`
---     so the kill-handler's PH-echo gate doesn't fire on them.
--- The merge is pure data overlay -- always safe to re-run and never
--- stomps anything you've typed by hand.
-local okCk, CK = pcall(require, 'ph_from_checkmate');
-if (okCk and type(CK) == 'table') then
-    for key, ckEntry in pairs(CK) do
-        if (type(ckEntry) == 'table') then
-            local existing = PH[key];
-            if (existing) then
-                existing.zone     = existing.zone     or ckEntry.zone;
-                existing.mob_ids  = existing.mob_ids  or ckEntry.mob_ids;
-                existing.checkmate_name = ckEntry.name;
-                existing.spawn    = existing.spawn    or ckEntry.spawn;
-                existing.claim    = existing.claim    or ckEntry.claim;
-            else
-                -- Stub: NM-level record, no PH pop list yet.  Tag as nm
-                -- so kill-handler PH gate skips it (ToD still works on direct NM kills).
-                PH[key] = {
-                    nm       = true,
-                    zone     = ckEntry.zone,
-                    mob_ids  = ckEntry.mob_ids,
-                    spawn    = ckEntry.spawn,
-                    claim    = ckEntry.claim,
-                    checkmate_name = ckEntry.name,
-                };
-            end
-        end
-    end
-end
-
--- Overlay auto-inferred PH -> NM relationships from checkmate.
--- Rule: same zone + same family as a Lottery NM + mob_id within +/- 8
--- of the NM's mob_id.  This covers the standard FFXI lottery layout
--- (PH mobs grouped immediately before the NM's id slot).
+-- ph_database.lua -- every notorious monster and placeholder on Phoenix
 --
--- Merge policy (safe):
---   * User-authored `pops` is preserved verbatim; checkmate pops only
---     fill when the PH entry has none.
---   * User-authored `ph_hex_ids` / `hex_range` win over checkmate.
---     Checkmate's `mob_ids_inferred` becomes a NEW `hex_range` only
---     when the user has not supplied either, so the hex-gate still
---     fires at camp.
---   * `zone` is copied in when missing.
-local okPhs, PHS = pcall(require, 'phs_from_checkmate');
-if (okPhs and type(PHS) == 'table') then
-    for key, inf in pairs(PHS) do
-        if (type(inf) == 'table') then
-            local e = PH[key];
-            if (not e) then
-                e = {};
-                PH[key] = e;
-            end
-            e.zone = e.zone or inf.zone;
-            if ((not e.pops or #e.pops == 0) and inf.pops) then
-                e.pops = {};
-                for _, nm in ipairs(inf.pops) do table.insert(e.pops, nm); end
-            end
-            if ((not e.ph_hex_ids and not e.hex_range) and inf.mob_ids_inferred
-                and #inf.mob_ids_inferred > 0) then
-                local lo, hi = inf.mob_ids_inferred[1], inf.mob_ids_inferred[1];
-                for _, id in ipairs(inf.mob_ids_inferred) do
-                    if (id < lo) then lo = id; end
-                    if (id > hi) then hi = id; end
-                end
-                e.hex_range = { lo, hi };
-            end
-            e.respawn_sec = e.respawn_sec or 300;   -- 5min default PH respawn
-        end
-    end
-end
-
--- Load user override file written by `/ct learn`.
-local userPath = AshitaCore
-    and (AshitaCore:GetInstallPath() .. 'config/addons/chhartarget/ph_user.lua')
-    or  nil;
-if (userPath) then
-    local f = io.open(userPath, 'r');
-    if (f) then
-        f:close();
-        local ok, chunk = pcall(loadfile, userPath);
-        if (ok and chunk) then
-            setfenv(chunk, { PH = M, os = os, string = string });
-            pcall(chunk);
-        end
-    end
-end
-
-return M;
+-- Generated from the Phoenix server source, so the ids, chances and timers are
+-- the server's own.  Keys are server ids; the last three hex digits are the
+-- number widescan tools show.
+--
+--   nm[id] = { name, chance, cooldown, from, to }
+--     chance    percent per placeholder kill (nil: not a lottery)
+--     cooldown  seconds after its last death before a placeholder can pop it
+--     from, to  seconds after its death when a timed one returns
+--   ph[id] = { respawn seconds, nm id, nm id, ... }
+-- ============================================================================
+return {
+nm = {
+[0x100210C]={"Orctrap",15,3600},
+[0x100402E]={"Serra",15,3600},
+[0x100408E]={"Intulo",15,3600},
+[0x1005111]={"Jormungand",nil,nil,259200,432000},
+[0x1005168]={"Bonnacon",15,3600},
+[0x1007112]={"Citipati",15,10800},
+[0x1007147]={"Xolotl",nil,nil,75600,86400},
+[0x1007153]={"Tiamat",nil,nil,259200,432000},
+[0x1007169]={"Ambusher Antlion",15,3600},
+[0x10090F0]={"Gyre-Carlin",5,1800},
+[0x10090FB]={"Gyre-Carlin",5,1800},
+[0x1009108]={"Gyre-Carlin",5,1800},
+[0x100B097]={"Bugbear Strongman",15,0},
+[0x100B09B]={"Bugbear Strongman",15,0},
+[0x100C08E]={"Swashstox Beadblinker",8,10800},
+[0x100C095]={"Swashstox Beadblinker",8,10800},
+[0x1010123]={"Cerebrator",nil,nil,3600,21600},
+[0x1012143]={"Satiator",nil,nil,14400,14400},
+[0x1014150]={"Coveter",nil,nil,3600,21600},
+[0x10180DD]={"Megalobugard",15,3600},
+[0x10190C2]={"Upyri",nil,nil,75600,86400},
+[0x101B04D]={"Mahisha",nil,nil,28800,43200},
+[0x101B064]={"Tres Duendes",nil,nil,75600,86400},
+[0x101B091]={"Eba",nil,nil,28800,43200},
+[0x101C091]={"Keremet",nil,nil,600,1800},
+[0x101D06B]={"Imdugud",15,75600},
+[0x101E0D2]={"Aiatar",15,75600},
+[0x1028010]={"Gosspix Blabberlips",10,1200},
+[0x1028018]={"Woodnix Shrillwhistle",10,1200},
+[0x102802E]={"Lyncean Juwgneg",10,1200},
+[0x1028038]={"Hamfist Gukhbuk",10,1200},
+[0x1028047]={"Flamecaller Zoeqdoq",10,1200},
+[0x1028051]={"Elvaansticker Bxafraff",10,1200},
+[0x1028057]={"QuPho Bloodspiller",10,1200},
+[0x1028067]={"GiBhe Fleshfeaster",10,1200},
+[0x1028072]={"TeZha Ironclad",10,1200},
+[0x102807F]={"VaRhu Bodysnatcher",10,1200},
+[0x102808C]={"Koo Rahi the Levinblade",10,1200},
+[0x1028097]={"Baa Dava the Bibliophage",10,1200},
+[0x10280B5]={"Doo Peku the Fleetfoot",10,1200},
+[0x10280BD]={"Ree Nata the Melomanic",10,1200},
+[0x1033055]={"Zoraal Jas Pkuucha",15,1800},
+[0x10330F3]={"Hydra",nil,nil,172800,259200},
+[0x103310A]={"Jaded Jody",15,7200},
+[0x10340A8]={"Emergent Elm",15,7200},
+[0x10360FF]={"Bloody Bones",15,75600},
+[0x10361D4]={"Lamia No19",nil,nil,3600,10800},
+[0x103D182]={"Cerberus",nil,nil,172800,259200},
+[0x103D18A]={"Energetic Eruca",15,86400},
+[0x1041062]={"Zizzy Zillah",15,3600},
+[0x104419C]={"Bluestreak Gyugyuroon",15,7200},
+[0x104F157]={"Peallaidh",15,3600},
+[0x104F18D]={"Khimaira",nil,nil,172800,259200},
+[0x105109B]={"Melusine",nil,nil,7200,7800},
+[0x10510F3]={"Myradrosh",nil,nil,5400,7200},
+[0x1051130]={"Goblintrap",15,3600},
+[0x105115A]={"Skogs Fru",15,3600},
+[0x1052057]={"Voirloup",15,7200},
+[0x10520F4]={"Boll Weevil",nil,nil,5400,7200},
+[0x1052125]={"Drumskull Zogdregg",15,3600},
+[0x1053042]={"Pallas",15,3600},
+[0x105306F]={"Warabouc",nil,nil,7200,7800},
+[0x10530A5]={"Big Bang",15,3600},
+[0x1054077]={"Burlibix Brawnback",15,10800},
+[0x1054128]={"La Velue",15,3600},
+[0x1054143]={"Habergoass",15,5400},
+[0x105414A]={"Chaneque",nil,nil,5400,7200},
+[0x1055039]={"Hawkeyed Dnatbat",15,3600},
+[0x105504C]={"Ashmaker_Gotblut",15,3600},
+[0x1055116]={"Coinbiter Cjaknokk",nil,nil,7200,14400},
+[0x1055117]={"Draketrader Zlodgodd",nil,nil,7200,18000},
+[0x1055118]={"Feeblescheme Bhogbigg",nil,nil,7200,14400},
+[0x105511D]={"All-Seeing Onyx Eye",nil,nil,7200,14400},
+[0x105511E]={"Cogtooth Skagnogg",nil,nil,7200,14400},
+[0x105511F]={"Agrios",nil,nil,7200,14400},
+[0x1055120]={"Falsespinner Bhudbrodd",nil,nil,7200,14400},
+[0x1058029]={"Ankabut",15,3600},
+[0x105809D]={"Gloomanita",15,3600},
+[0x10580C3]={"Olgoi-Khorkhoi",nil,nil,5400,7200},
+[0x105907D]={"Vasiliceratops",15,5400},
+[0x10590CA]={"Kotan-kor Kamuy",15,10800},
+[0x10590DB]={"Scitalis",15,3600},
+[0x105A00B]={"Sugaar",15,3600},
+[0x105A09C]={"Nommo",15,3600},
+[0x105B022]={"Lamina",nil,nil,5400,7200},
+[0x105B05F]={"Dyinyinga",15,3600},
+[0x105B081]={"Erle",15,5400},
+[0x105B148]={"Delicieuse Delphine",15,5400},
+[0x105C015]={"EaTho_Cruelheart",15,7200},
+[0x105C064]={"BaTho Mercifulheart",15,7200},
+[0x105C093]={"DaDha Hundredmask",15,7200},
+[0x105F0CF]={"Jeduah",15,3600},
+[0x105F14D]={"Tiffenotte",nil,nil,7200,8400},
+[0x105F171]={"Ramponneau",20,5400},
+[0x106002B]={"Ratatoskr",15,5400},
+[0x1060043]={"Kirtimukha",15,3600},
+[0x1060089]={"Demoiselle Desolee",15,3600},
+[0x10600A2]={"Emela-ntouka",nil,nil,10800,14400},
+[0x10610B5]={"Centipedal Centruroides",15,3600},
+[0x1062041]={"Coquecigrue",nil,nil,7200,7800},
+[0x106208B]={"Herensugue",nil,nil,7200,14400},
+[0x10620B3]={"Balam-Quitz",15,3600},
+[0x1062105]={"Hyakinthos",nil,nil,5400,7200},
+[0x1063046]={"Duu Masa the Onecut",nil,nil,7200,14400},
+[0x106305D]={"Zhuu_Buxu_the_Silent",15,7200},
+[0x106307B]={"Aa Xalmo the Savage",15,7200},
+[0x1063137]={"Dee Zelko the Esoteric",nil,nil,7200,14400},
+[0x1063138]={"Marquis Forneus",nil,nil,18000,21600},
+[0x1063139]={"Loo Kutto the Pensive",nil,nil,7200,14400},
+[0x106313A]={"Fleshgnasher",nil,nil,7200,14400},
+[0x106313B]={"Vee Ladu the Titterer",nil,nil,7200,14400},
+[0x106313C]={"Maa Illmu the Bestower",nil,nil,7200,14400},
+[0x106313D]={"Asterion",nil,nil,7200,14400},
+[0x106313E]={"Suu Xicu the Cantabile",nil,nil,14400,18000},
+[0x10640E7]={"Fungus Beetle",15,900},
+[0x1064127]={"Jaggedy-Eared Jack",15,2400},
+[0x1065115]={"Swamfisk",15,3600},
+[0x106511C]={"Bigmouth Billy",15,1300},
+[0x106517B]={"Swamfisk",15,3600},
+[0x10660FB]={"Tumbling Truffle",15,3600},
+[0x1066135]={"Lumbering Lambert",10,3600},
+[0x1066136]={"Bloodtear Baldurf",10,1200},
+[0x106714E]={"Valkurm Emperor",15,3600},
+[0x10671CC]={"Golden Bat",15,3600},
+[0x10680D6]={"Meteormauler Zhagtegg",nil,nil,75600,76200},
+[0x10680F8]={"Fradubio",15,75600},
+[0x1068181]={"Panzer Percival",15,0},
+[0x10681BA]={"Panzer Percival",15,0},
+[0x10690B4]={"Tottering Toby",20,3600},
+[0x1069169]={"Ahtu",nil,nil,7200,14400},
+[0x106A091]={"Stinging Sophie",15,0},
+[0x106A0A9]={"Stinging Sophie",15,0},
+[0x106A136]={"Maighdean Uaine",15,900},
+[0x106A142]={"Maighdean Uaine",15,900},
+[0x106B07D]={"Carnero",8,0},
+[0x106B08A]={"Carnero",8,0},
+[0x106B17C]={"Leaping Lizzy",8,3600},
+[0x106B190]={"Leaping Lizzy",8,3600},
+[0x106C0D3]={"Stray Mary",8,3600},
+[0x106C12E]={"Rampaging Ram",10,3600},
+[0x106C12F]={"Steelfleece Baldarich",10,1200},
+[0x106C15D]={"Stray Mary",8,3600},
+[0x106D0D1]={"Jolly Green",15,0},
+[0x106D153]={"Bloodpool Vorax",15,3600},
+[0x106D1A8]={"BoWho Warmonger",nil,nil,76200,76500},
+[0x106E0C4]={"Black Triple Stars",8,3600},
+[0x106E0D8]={"Black Triple Stars",8,3600},
+[0x106E1CC]={"Drooling Daisy",15,3600},
+[0x106E1D2]={"Simurgh",nil,nil,75600,86400},
+[0x106F063]={"Nue",15,3600},
+[0x106F0AC]={"Kirata",15,3600},
+[0x106F0CF]={"Gargantua",15,3600},
+[0x10700D4]={"Shadow Eye",15,3600},
+[0x1071138]={"Frostmane",15,3600},
+[0x107115D]={"Kreutzet",nil,nil,32400,43200},
+[0x10720D4]={"Centurio XII-I",nil,nil,76200,76500},
+[0x10720EC]={"Dune Widow",15,3600},
+[0x107217B]={"Cactrot Rapido",nil,nil,172800,259200},
+[0x10730D4]={"Tom Tit Tat",15,3600},
+[0x10730E6]={"Tom Tit Tat",15,3600},
+[0x1073105]={"Nunyenunc",15,3600},
+[0x1074089]={"Sharp-Eared Ropipi",20,300},
+[0x107409C]={"Sharp-Eared Ropipi",20,300},
+[0x1074131]={"Spiny Spipi",15,2700},
+[0x1075073]={"Serpopard Ishtar",8,3600},
+[0x10750F2]={"Serpopard Ishtar",8,3600},
+[0x107616B]={"Helldiver",15,3600},
+[0x10761CB]={"Buburimboo",15,3600},
+[0x10770B2]={"Daggerclaw Dracos",15,3600},
+[0x10770BC]={"Waraxe Beak",nil,nil,75600,86400},
+[0x1077132]={"Coo Keja the Unseen",nil,nil,75600,86400},
+[0x1078073]={"Deadly Dodo",33,3600},
+[0x1078172]={"Roc",nil,nil,75600,86400},
+[0x1079092]={"Keeper of Halidom",15,7200},
+[0x107A036]={"Nightmare Vase",15,3600},
+[0x107A040]={"Nightmare Vase",15,3600},
+[0x107B07D]={"Mischievous Micholas",20,3600},
+[0x107B101]={"Meww the Turtlerider",nil,nil,75600,86400},
+[0x107C064]={"Woodland Sage",nil,nil,75600,86400},
+[0x107C154]={"Bisque-heeled Sunberry",nil,nil,3600,7200},
+[0x107C196]={"Bright-handed Kunberry",nil,nil,75600,77400},
+[0x107D0ED]={"Celphie",15,7200},
+[0x107D158]={"Cactuar Cantautor",15,3600},
+[0x107D167]={"King Vinegarroon",nil,nil,75600,75600},
+[0x107E0E1]={"Trickster Kinetix",15,3600},
+[0x107E148]={"Dosetsu Tree",nil,nil,75600,86400},
+[0x1082102]={"Despot",5,7200},
+[0x108601F]={"Xaa Chau the Roctalon",10,1200},
+[0x108602E]={"Soo Jopo the Fiendking",10,1200},
+[0x1086034]={"Hee Mida the Meticulous",10,1200},
+[0x1086037]={"Maa Zaua the Wyrmkeeper",10,1200},
+[0x108603D]={"Xhoo Fuza the Sublime",10,1200},
+[0x1086040]={"Puu Timu the Phantasmal",10,1200},
+[0x1086043]={"Foo Peku the Bloodcloak",10,1200},
+[0x1086055]={"Bhuu Wjato the Firepool",10,1200},
+[0x1086059]={"Caa Xaza the Madpiercer",10,1200},
+[0x1086062]={"Koo Saxu the Everfast",10,1200},
+[0x1086063]={"Kuu Xuka the Nimble",10,1200},
+[0x1086064]={"Guu Waji the Preacher",10,1200},
+[0x1086065]={"Nee Huxa the Judgmental",10,1200},
+[0x1086069]={"Droprix Granitepalms",10,1200},
+[0x1086071]={"Ascetox Ratgums",10,1200},
+[0x1086075]={"Bordox Kittyback",10,1200},
+[0x108608B]={"Routsix Rubbertendon",10,1200},
+[0x1086090]={"Whistrix Toadthroat",10,1200},
+[0x1086092]={"Morblox Chubbychin",10,1200},
+[0x1086094]={"Moltenox Stubthumbs",10,1200},
+[0x1086095]={"Slinkix Trufflesniff",10,1200},
+[0x1086096]={"Ruffbix Jumbolobes",10,1200},
+[0x108609C]={"Swypestix Tigershins",10,1200},
+[0x108609F]={"Draklix Scalecrust",10,1200},
+[0x10860A6]={"Shisox Widebrow",10,1200},
+[0x10860B2]={"Gibberox Pimplebeak",10,1200},
+[0x10860B8]={"JiFhu Infiltrator",10,1200},
+[0x10860BB]={"TaHyu Gallanthunter",10,1200},
+[0x10860C1]={"SoZho Metalbender",10,1200},
+[0x10860C2]={"GaFho Venomtouch",10,1200},
+[0x10860C3]={"DeBho Pyrohand",10,1200},
+[0x10860C4]={"SoGho Adderhandler",10,1200},
+[0x10860C9]={"JiKhu Towercleaver",10,1200},
+[0x10860D3]={"GoTyo Magenapper",10,1200},
+[0x10860DD]={"MuGha Legionkiller",10,1200},
+[0x10860E4]={"MiRhe Whisperblade",10,1200},
+[0x10860E8]={"NuBhi Spiraleye",10,1200},
+[0x10860ED]={"BeZhe Keeprazer",10,1200},
+[0x10860FD]={"NaHya Floodmaker",10,1200},
+[0x10860FF]={"Drakefeast Wubmfub",10,1200},
+[0x1086101]={"Spinalsucker Galflmall",10,1200},
+[0x1086102]={"Elvaanlopper Grokdok",10,1200},
+[0x1086103]={"Humegutter Adzjbadj",10,1200},
+[0x1086105]={"Mithraslaver Debhabob",10,1200},
+[0x1086110]={"Wraithdancer Gidbnod",10,1200},
+[0x1086123]={"Deathcaller Bidfbid",10,1200},
+[0x108612C]={"Skinmask Ugghfogg",10,1200},
+[0x108612F]={"Heavymail Djidzbad",10,1200},
+[0x1086132]={"Taruroaster Biggsjig",10,1200},
+[0x1086139]={"Lockbuster Zapdjipp",10,1200},
+[0x108613D]={"Cobraclaw Buchzvotch",10,1200},
+[0x1086142]={"Galkarider Retzpratz",10,1200},
+[0x1086150]={"GuNha Wallstormer",10,1200},
+[0x1086151]={"GuKhu Dukesniper",10,1200},
+[0x1086153]={"Brewnix Bittypupils",10,1200},
+[0x1086154]={"Tocktix Thinlids",10,1200},
+[0x1086156]={"Ultrasonic Zeknajak",10,1200},
+[0x1086157]={"Jeunoraider Gepkzip",10,1200},
+[0x1086159]={"Ryy Qihi the Idolrobber",10,1200},
+[0x108615A]={"Knii Hoqo the Bisector",10,1200},
+[0x10871F1]={"Count Zaebos",10,1200},
+[0x10871F3]={"Duke Berith",10,1200},
+[0x10871F5]={"Marquis Decarabia",10,1200},
+[0x10871F7]={"Duke Gomory",10,1200},
+[0x10871F9]={"Marquis Andras",10,1200},
+[0x10871FC]={"Prince Seere",10,1200},
+[0x10871FE]={"Marquis Sabnak",10,1200},
+[0x1087200]={"Count Raum",10,1200},
+[0x1087202]={"Marquis Nebiros",10,1200},
+[0x1087205]={"Duke Scox",10,1200},
+[0x1087207]={"Marquis Gamygyn",10,1200},
+[0x1087209]={"Marquis Orias",10,1200},
+[0x108720B]={"Count Vine",10,1200},
+[0x108720D]={"King Zagan",10,1200},
+[0x1087210]={"Marquis Cimeries",10,1200},
+[0x10880D2]={"GrandGoule",15,3600},
+[0x1089012]={"Graoully",15,3600},
+[0x108C0AA]={"Thousandarm Deshglesh",15,3600},
+[0x108D04C]={"Hundredscar Hajwaj",15,3600},
+[0x108D08E]={"Orcish Panzer",nil,nil,3600,4200},
+[0x108E054]={"Ashmaker Gotblut",15,3600},
+[0x108F0ED]={"BuGhi Howlblade",15,3600},
+[0x108F108]={"ZiGhi Boneeater",20,3600},
+[0x108F169]={"NoMho Crimsonarmor",nil,nil,75600,86400},
+[0x1091006]={"Eyy Mon the Ironbreaker",nil,nil,240,360},
+[0x10910A4]={"Juu Duzu the Whirlwind",15,3600},
+[0x109117B]={"Hoo Mjuu the Torrent",15,3600},
+[0x10911BA]={"Vuu Puqu the Beguiler",15,900},
+[0x1093017]={"BiGho_Headtaker",15,3600},
+[0x1093063]={"DaDha Hundredmask",15,5400},
+[0x109307A]={"GeDha Evileye",25,3600},
+[0x10930DF]={"GoBhu Gascon",nil,nil,240,360},
+[0x10930EC]={"ZoKhu Blackcloud",15,3600},
+[0x1093111]={"DeVyu Headhunter",nil,nil,240,360},
+[0x109312A]={"GaBhu Unvanquished",15,3600},
+[0x109502F]={"Hawkeyed Dnatbat",15,3600},
+[0x1095041]={"Steelbiter Gudrud",15,3600},
+[0x1095056]={"Tigerbane Bakdak",15,3600},
+[0x109507C]={"Poisonhand Gnadgad",15,3600},
+[0x1095190]={"Blubbery Bulge",20,3600},
+[0x109606F]={"Orcish Warlord",nil,nil,1260,1440},
+[0x1096095]={"Orcish Hexspinner",nil,nil,1260,1440},
+[0x1096096]={"Orcish Warlord",nil,nil,1260,1440},
+[0x1097058]={"Mee Deggi the Punisher",15,3000},
+[0x1097068]={"Moo Ouzi the Swiftblade",15,3600},
+[0x109709E]={"Quu Domi the Gallant",15,3600},
+[0x10970F2]={"Yaa Haqa the Profane",15,3600},
+[0x1099023]={"Ellyllon",15,7200},
+[0x1099060]={"Aquarius",20,3600},
+[0x109907D]={"Unut",15,7200},
+[0x1099182]={"Ancient Goobbue",nil,nil,75600,86400},
+[0x109918C]={"Leshonki",15,3600},
+[0x10991AB]={"Voluptuous Vivian",15,57600},
+[0x109D024]={"Eurytos",15,7200},
+[0x109D05E]={"Polybotes",15,7200},
+[0x109D081]={"Rhoitos",15,7200},
+[0x109D0F1]={"Ophion",15,7200},
+[0x109D10B]={"Rhoikos",15,7200},
+[0x109D130]={"Ogygos",15,7200},
+[0x109E001]={"Enkelados",8,0},
+[0x109E027]={"Enkelados",8,0},
+[0x109E05B]={"Ixtab",8,3600},
+[0x109E080]={"Ixtab",8,3600},
+[0x109F04A]={"Sozu Sarberry",15,3600},
+[0x109F083]={"Sozu Terberry",15,3600},
+[0x109F0AB]={"Manipulator",nil,nil,7200,7200},
+[0x109F0C5]={"Tonberry Kinq",15,21600},
+[0x109F101]={"Flauros",15,3600},
+[0x10A0030]={"Celeste-eyed Tozberry",15,7200},
+[0x10A0040]={"Friar Rush",15,3600},
+[0x10A0053]={"Carmine-tailed Janberry",15,3600},
+[0x10A00DE]={"Tawny-fingered Mugberry",15,3600},
+[0x10A010D]={"Bistre-hearted Malberry",15,3600},
+[0x10A018E]={"Ogama",15,3600},
+[0x10A019D]={"Tonberry Decapitator",nil,nil,1260,1440},
+[0x10A01A9]={"Tonberry Tracker",nil,nil,1260,1440},
+[0x10A01AA]={"Tonberry Decapitator",nil,nil,1260,1440},
+[0x10A01AB]={"Tonberry Pontifex",nil,nil,75600,86400},
+[0x10A01AC]={"Tonberry Tracker",nil,nil,1260,1440},
+[0x10A10F1]={"Marquis Allocen",nil,nil,75600,86400},
+[0x10A10F6]={"Marquis Amon",nil,nil,75600,86400},
+[0x10A10FB]={"Duke Haborym",nil,nil,75600,86400},
+[0x10A10FF]={"Grand Duke Batym",nil,nil,75600,86400},
+[0x10A20C3]={"Baron Vapula",15,7200},
+[0x10A20C9]={"Count Bifrons",15,7200},
+[0x10A20CF]={"Viscount Morax",15,0},
+[0x10A20DA]={"Baronet Romwe",15,7200},
+[0x10A703B]={"Sewer Syrup",15,7200},
+[0x10A7043]={"Shii",15,3600},
+[0x10A705A]={"Drexerion the Condemned",nil,nil,216000,259200},
+[0x10A705F]={"Phanduron the Condemned",nil,nil,216000,259200},
+[0x10A70B9]={"Arioch",15,3600},
+[0x10A70DF]={"Manes",15,3600},
+[0x10A70E6]={"Bloodsucker",nil,nil,259200,259200},
+[0x10A9093]={"Oni Carcass",nil,nil,75600,86400},
+[0x10AB008]={"Morille Mortelle",15,18000},
+[0x10AD09C]={"Cargo Crab Colin",15,5400},
+[0x10AD0AE]={"Jammer Leech",nil,nil,600,1800},
+[0x10AD0AF]={"Jammer Leech",nil,nil,600,1800},
+[0x10AD0B0]={"Jammer Leech",nil,nil,600,1800},
+[0x10AD0CF]={"Falcatus Aranei",15,7200},
+[0x10AD131]={"Dame Blanche",15,7200},
+[0x10AE03C]={"Sabotender Mariachi",15,10800},
+[0x10AE060]={"Amemet",20,4500},
+[0x10AE0B5]={"Pelican",15,14400},
+[0x10AE0EF]={"Bloodthirster Madkix",15,7200},
+[0x10AE11C]={"Yowie",15,3600},
+[0x10AE129]={"Arachne",15,3600},
+[0x10AE13A]={"Guivre",nil,nil,64800,86400},
+[0x10B002F]={"Masan",15,14400},
+[0x10B0048]={"Namtar",15,3600},
+[0x10B0057]={"Wuur the Sandcomber",15,7200},
+[0x10B009D]={"Fyuu the Seabellow",15,7200},
+[0x10B00AD]={"Qull the Shellbuster",15,7200},
+[0x10B00BD]={"Seww the Squidlimbed",15,3600},
+[0x10B00E5]={"Pahh the Gullcaller",15,7200},
+[0x10B00F4]={"Mouu the Waverider",15,7200},
+[0x10B012D]={"Worr the Clawfisted",15,7200},
+[0x10B0134]={"Sea Hog",15,3600},
+[0x10B013C]={"Voll the Sharkfinned",15,7200},
+[0x10B0144]={"Yarr the Pearleyed",15,3600},
+[0x10B014D]={"Novv the Whitehearted",15,7200},
+[0x10B0160]={"Denn the Orcavoiced",15,7200},
+[0x10B0194]={"Zuug the Shoreleaper",15,7200},
+[0x10B019A]={"Charybdis",15,28800},
+[0x10B01B1]={"Abyss Sahagin",nil,nil,1200,1500},
+[0x10B01BE]={"Abyss Sahagin",nil,nil,1200,1500},
+[0x10B01BF]={"Coral Sahagin",nil,nil,1200,1500},
+[0x10B01C0]={"Ocean Sahagin",nil,nil,75600,86400},
+[0x10B116A]={"Zipacna",nil,nil,10800,21600},
+[0x10B2042]={"Faust",nil,nil,10800,21600},
+[0x10B205C]={"Mother Globe",nil,nil,10800,21600},
+[0x10B8001]={"Epialtes",15,0},
+[0x10B8077]={"Hippolytos",15,0},
+[0x10B80EA]={"Eurymedon",15,0},
+[0x10BC01A]={"Cloktix Longnail",10,1200},
+[0x10BC01E]={"Tufflix Loglimbs",10,1200},
+[0x10BC022]={"Gabblox Magpietongue",10,1200},
+[0x10BC055]={"Wyrmwix Snakespecs",10,1200},
+[0x10BC066]={"Hermitrix Toothrot",10,1200},
+[0x10BC0DB]={"Mortilox Wartpaws",10,1200},
+[0x10BC13F]={"Rutrix Hamgams",10,1200},
+[0x10BC179]={"Scruffix Shaggychest",10,1200},
+[0x10BC18C]={"Mobpix Mucousmouth",10,1200},
+[0x10BC1A2]={"Tymexox Ninefingers",10,1200},
+[0x10BC1AA]={"Slystix Megapeepers",10,1200},
+[0x10BC1C9]={"Anvilix Sootwrists",10,1200},
+[0x10BC1D1]={"Distilix Stickytoes",10,1200},
+[0x10BC1D9]={"Bootrix Jaggedelbow",10,1200},
+[0x10BC1E3]={"Prowlox Barrelbelly",10,1200},
+[0x10BC1E8]={"Jabbrox Grannyguise",10,1200},
+[0x10BC1EF]={"Blazox Boneybod",10,1200},
+[0x10BC1FD]={"Eremix Snottynostril",10,1200},
+[0x10BE133]={"Vrtra",nil,nil,259200,432000},
+[0x10C0065]={"Maltha",nil,nil,3600,7200},
+[0x10C117F]={"Morbolger",nil,nil,75600,86400},
+[0x10C3076]={"Cwn Cyrff",15,3600},
+[0x10C40D8]={"Juggler Hecatomb",nil,nil,75600,86400},
+[0x10C510E]={"Demonic Tiphia",15,7200},
+[0x10C61C2]={"Argus",nil,nil,64800,108000},
+[0x10C61CD]={"Leech King",nil,nil,64800,108000},
+[0x10C805A]={"Old Two-Wings",nil,nil,75600,86400},
+[0x10C805B]={"Skewer Sam",nil,nil,75600,86400},
+[0x10C8130]={"Serket",nil,nil,75600,86400},
+[0x10CC0F5]={"Goliath",4,0},
+[0x10CC0F7]={"Goliath",4,0},
+[0x10CC0FB]={"Goliath",4,0},
+[0x10CC0FD]={"Goliath",4,0},
+[0x10CC127]={"Western Shadow",15,57600},
+[0x10CC12E]={"Northern Shadow",15,57600},
+[0x10CC135]={"Eastern Shadow",15,57600},
+[0x10CC140]={"Southern Shadow",15,57600},
+[0x10CC149]={"Capricious Cassie",nil,nil,75600,86400},
+[0x10CD067]={"Tyrannic Tunnok",15,3600},
+[0x10CD075]={"Lindwurm",15,3600},
+[0x10CD0A6]={"Foreseer Oramix",15,3600},
+[0x10CD0EA]={"Vouivre",15,7200},
+[0x10CD0FB]={"Ash Dragon",nil,nil,259200,432000},
+[0x10D0036]={"Centurio X-I",15,9000},
+[0x10D0050]={"Sabotender Bailarin",15,9000},
+[0x10D0061]={"Antican Praefectus",15,3600},
+[0x10D0075]={"Sagittarius X-XIII",15,14400},
+[0x10D00DB]={"Nussknacker",20,3600},
+[0x10D00E4]={"Antican Magister",15,3600},
+[0x10D00ED]={"Antican Proconsul",15,3600},
+[0x10D00F6]={"Diamond Daig",20,3600},
+[0x10D012B]={"Antican Tribunus",15,3600},
+[0x10D0154]={"Triarius X-XV",15,7200},
+[0x10D0179]={"Hastatus XI-XII",15,3600},
+[0x10D0193]={"Sabotender Bailarina",15,9000},
+[0x10D01B5]={"Antican Praetor",nil,nil,1260,1440},
+[0x10D01C7]={"Antican Praetor",nil,nil,1260,1440},
+[0x10D01C8]={"Antican Legatus",nil,nil,1260,1440},
+[0x10D01C9]={"Antican Consul",nil,nil,75600,86400},
+[0x10D400A]={"Bune",nil,nil,75600,86400},
+[0x10D4029]={"Goblinsavior Heronox",15,10800},
+[0x10D4048]={"Wyvernpoacher Drachlox",15,7200},
+[0x10D4097]={"Baobhan Sith",15,14400},
+[0x10D40AE]={"Taxim",15,7200},
+[0x10D40BB]={"Ungur",15,7200},
+[0x10D40CE]={"Amikiri",15,25200},
+[0x10D501D]={"Mysticmaker Profblix",nil,nil,7200,9000},
+[0x10D5043]={"Lord of Onzozo",15,57600},
+[0x10D5061]={"Peg Powler",15,7200},
+[0x10D5078]={"Narasimha",15,21600},
+[0x10D5083]={"Hellion",15,7200},
+[0x10D509A]={"Soulstealer Skullnix",15,7200},
+[0x10D509E]={"Ose",15,3600},
+},
+ph = {
+[0x100210B]={300,0x100210C},
+[0x100402D]={300,0x100402E},
+[0x100408D]={300,0x100408E},
+[0x1005167]={300,0x1005168},
+[0x1007111]={300,0x1007112},
+[0x100711B]={300,0x1007169},
+[0x10090EF]={840,0x10090F0,0x10090FB,0x1009108},
+[0x10090FA]={840,0x10090F0,0x10090FB,0x1009108},
+[0x1009107]={840,0x10090F0,0x10090FB,0x1009108},
+[0x100B096]={840,0x100B097},
+[0x100B09A]={840,0x100B09B},
+[0x100C08B]={960,0x100C08E,0x100C095},
+[0x100C092]={960,0x100C08E,0x100C095},
+[0x10180BF]={300,0x10180DD},
+[0x10180C8]={300,0x10180DD},
+[0x10180DB]={300,0x10180DD},
+[0x101D06A]={960,0x101D06B},
+[0x101E0D1]={840,0x101E0D2},
+[0x1028008]={300,0x1028010},
+[0x1028012]={300,0x1028018},
+[0x1028027]={300,0x102802E},
+[0x102802F]={300,0x1028038},
+[0x102803B]={300,0x1028047},
+[0x102804B]={300,0x1028057},
+[0x102804E]={300,0x1028051},
+[0x102805D]={300,0x1028067},
+[0x102806A]={300,0x1028072},
+[0x1028077]={300,0x102807F},
+[0x1028088]={300,0x102808C},
+[0x1028094]={300,0x1028097},
+[0x10280B2]={300,0x10280B5},
+[0x10280B9]={300,0x10280BD},
+[0x1033054]={300,0x1033055},
+[0x1033109]={300,0x103310A},
+[0x10340A6]={300,0x10340A8},
+[0x10340A7]={300,0x10340A8},
+[0x10360FE]={960,0x10360FF},
+[0x103D04A]={300,0x103D18A},
+[0x1041061]={960,0x1041062},
+[0x10440D3]={960,0x104419C},
+[0x104F049]={300,0x104F157},
+[0x1051114]={300,0x105115A},
+[0x105112F]={300,0x1051130},
+[0x105113A]={300,0x105115A},
+[0x105113B]={300,0x105115A},
+[0x105113C]={300,0x105115A},
+[0x1052056]={300,0x1052057},
+[0x1052124]={300,0x1052125},
+[0x1053039]={300,0x1053042},
+[0x105303E]={300,0x1053042},
+[0x10530A3]={300,0x10530A5},
+[0x10530A4]={300,0x10530A5},
+[0x1054076]={300,0x1054077},
+[0x1054112]={300,0x1054128},
+[0x1054142]={300,0x1054143},
+[0x1055037]={300,0x1055039},
+[0x105504A]={300,0x105504C},
+[0x1058025]={300,0x1058029},
+[0x105809C]={300,0x105809D},
+[0x105903A]={300,0x105907D},
+[0x105907A]={300,0x105907D},
+[0x10590C6]={300,0x10590CA},
+[0x10590C7]={300,0x10590CA},
+[0x10590C8]={300,0x10590CA},
+[0x10590CB]={300,0x10590CA},
+[0x10590CC]={300,0x10590CA},
+[0x10590CD]={300,0x10590CA},
+[0x10590CE]={300,0x10590CA},
+[0x10590CF]={300,0x10590CA},
+[0x10590DA]={300,0x10590DB},
+[0x105A006]={300,0x105A00B},
+[0x105A007]={300,0x105A00B},
+[0x105A008]={300,0x105A00B},
+[0x105A009]={300,0x105A00B},
+[0x105A00A]={300,0x105A00B},
+[0x105A097]={300,0x105A09C},
+[0x105B05E]={300,0x105B05F},
+[0x105B07B]={300,0x105B081},
+[0x105B147]={300,0x105B148},
+[0x105C014]={960,0x105C015},
+[0x105C063]={960,0x105C064},
+[0x105C094]={960,0x105C093},
+[0x105F0CE]={300,0x105F0CF},
+[0x105F16D]={300,0x105F171},
+[0x1060028]={720,0x106002B},
+[0x1060042]={960,0x1060043},
+[0x1060085]={960,0x1060089},
+[0x10610B4]={300,0x10610B5},
+[0x10620AE]={300,0x10620B3},
+[0x106305C]={960,0x106305D},
+[0x1063076]={960,0x106307B},
+[0x10640D2]={300,0x10640E7},
+[0x1064126]={180,0x1064127},
+[0x1065113]={180,0x1065115},
+[0x1065114]={180,0x1065115},
+[0x106511A]={180,0x106511C},
+[0x106511B]={180,0x106511C},
+[0x1065177]={180,0x106517B},
+[0x1065178]={180,0x106517B},
+[0x1065179]={180,0x106517B},
+[0x106517A]={180,0x106517B},
+[0x1066087]={600,0x1066135},
+[0x10660FA]={300,0x10660FB},
+[0x1066134]={600,0x1066135},
+[0x1066135]={300,0x1066136},
+[0x1066136]={300,0x1066135},
+[0x106714A]={300,0x106714E},
+[0x10671CA]={300,0x10671CC},
+[0x10680F7]={3600,0x10680F8},
+[0x106817D]={300,0x1068181},
+[0x10681B5]={300,0x10681BA},
+[0x1069099]={300,0x10690B4},
+[0x106A090]={180,0x106A091},
+[0x106A0A8]={180,0x106A0A9},
+[0x106A135]={180,0x106A136},
+[0x106A141]={180,0x106A142},
+[0x106B07C]={300,0x106B07D,0x106B08A},
+[0x106B17B]={300,0x106B17C,0x106B190},
+[0x106C0CF]={300,0x106C0D3,0x106C15D},
+[0x106C12D]={660,0x106C12E},
+[0x106C12E]={300,0x106C12F},
+[0x106C158]={300,0x106C0D3,0x106C15D},
+[0x106C193]={660,0x106C12E},
+[0x106D0D0]={300,0x106D0D1},
+[0x106D14E]={300,0x106D153},
+[0x106E0C0]={300,0x106E0C4,0x106E0D8},
+[0x106E0D4]={300,0x106E0C4,0x106E0D8},
+[0x106E1CB]={300,0x106E1CC},
+[0x106F062]={300,0x106F063},
+[0x106F0AB]={300,0x106F0AC},
+[0x106F0CE]={300,0x106F0CF},
+[0x10700CE]={300,0x10700D4},
+[0x1071132]={300,0x1071138},
+[0x1071133]={300,0x1071138},
+[0x1071134]={300,0x1071138},
+[0x1071135]={300,0x1071138},
+[0x1071136]={300,0x1071138},
+[0x10720EB]={300,0x10720EC},
+[0x10730D3]={300,0x10730D4},
+[0x10730E5]={300,0x10730E6},
+[0x1073104]={180,0x1073105},
+[0x1074088]={180,0x1074089},
+[0x107409B]={180,0x107409C},
+[0x1074130]={300,0x1074131},
+[0x1075070]={300,0x1075073,0x10750F2},
+[0x10750EE]={300,0x1075073,0x10750F2},
+[0x107616A]={300,0x107616B},
+[0x10761CA]={300,0x10761CB},
+[0x10770AF]={300,0x10770B2},
+[0x1078071]={300,0x1078073},
+[0x1079091]={300,0x1079092},
+[0x107A023]={300,0x107A036},
+[0x107A02C]={300,0x107A040},
+[0x107A035]={300,0x107A036},
+[0x107A03F]={300,0x107A040},
+[0x107B07C]={300,0x107B07D},
+[0x107D0EC]={300,0x107D0ED},
+[0x107D157]={300,0x107D158},
+[0x107E0E0]={300,0x107E0E1},
+[0x10820F2]={300,0x1082102},
+[0x10820F3]={300,0x1082102},
+[0x10820F4]={300,0x1082102},
+[0x10820F5]={300,0x1082102},
+[0x10820F6]={300,0x1082102},
+[0x10820F7]={300,0x1082102},
+[0x10820F8]={300,0x1082102},
+[0x10820F9]={300,0x1082102},
+[0x10820FA]={300,0x1082102},
+[0x10820FB]={300,0x1082102},
+[0x10820FC]={300,0x1082102},
+[0x10820FD]={300,0x1082102},
+[0x10820FE]={300,0x1082102},
+[0x10820FF]={300,0x1082102},
+[0x1082100]={300,0x1082102},
+[0x1082101]={300,0x1082102},
+[0x108601E]={300,0x108601F},
+[0x108602C]={300,0x108602E},
+[0x1086032]={300,0x1086034},
+[0x1086035]={300,0x1086037},
+[0x108603C]={300,0x108603D},
+[0x108603E]={300,0x1086040},
+[0x1086041]={300,0x1086043},
+[0x1086053]={300,0x1086055},
+[0x1086057]={300,0x1086059},
+[0x1086061]={300,0x1086062},
+[0x1086062]={300,0x1086063},
+[0x1086063]={300,0x1086064,0x1086065},
+[0x1086067]={300,0x1086069},
+[0x108606F]={300,0x1086071},
+[0x1086073]={300,0x1086075},
+[0x1086089]={300,0x108608B},
+[0x108608F]={300,0x1086090},
+[0x1086090]={300,0x1086092},
+[0x1086092]={300,0x1086094},
+[0x1086094]={300,0x1086095,0x1086096},
+[0x108609A]={300,0x108609C},
+[0x108609D]={300,0x108609F},
+[0x10860A4]={300,0x10860A6},
+[0x10860B1]={300,0x10860B2},
+[0x10860B3]={300,0x10860B8},
+[0x10860B5]={300,0x10860BB},
+[0x10860C0]={300,0x10860C1,0x10860C3},
+[0x10860C1]={300,0x10860C2},
+[0x10860C2]={300,0x10860C4},
+[0x10860C8]={300,0x10860C9},
+[0x10860CE]={300,0x10860D3},
+[0x10860DB]={300,0x10860DD},
+[0x10860E3]={300,0x10860E4},
+[0x10860E7]={300,0x10860E8},
+[0x10860EB]={300,0x10860ED},
+[0x10860F8]={300,0x10860FD},
+[0x10860FD]={300,0x10860FF},
+[0x1086100]={300,0x1086101},
+[0x1086101]={300,0x1086102},
+[0x1086102]={300,0x1086103},
+[0x1086103]={300,0x1086105},
+[0x108610E]={300,0x1086110},
+[0x1086121]={300,0x1086123},
+[0x108612B]={300,0x108612C},
+[0x108612E]={300,0x108612F},
+[0x1086131]={300,0x1086132},
+[0x1086137]={300,0x1086139},
+[0x108613C]={300,0x108613D},
+[0x1086140]={300,0x1086142},
+[0x108614A]={300,0x1086150},
+[0x1086150]={300,0x1086151},
+[0x1086152]={300,0x1086154},
+[0x1086153]={300,0x1086156},
+[0x1086156]={300,0x1086153,0x1086157},
+[0x1086157]={300,0x1086159},
+[0x1086159]={300,0x108615A},
+[0x10871F0]={300,0x10871F1},
+[0x10871F2]={300,0x10871F3},
+[0x10871F4]={300,0x10871F5},
+[0x10871F6]={300,0x10871F7},
+[0x10871F7]={300,0x10871F9},
+[0x10871FB]={300,0x10871FC},
+[0x10871FD]={300,0x10871FE},
+[0x10871FF]={300,0x1087200,0x1087209},
+[0x1087200]={300,0x1087202},
+[0x1087201]={300,0x108720D},
+[0x1087206]={300,0x1087207},
+[0x108720A]={300,0x108720B},
+[0x108720F]={300,0x1087205,0x1087210},
+[0x10880CB]={300,0x10880D2},
+[0x10880CC]={300,0x10880D2},
+[0x10880CD]={300,0x10880D2},
+[0x1089010]={300,0x1089012},
+[0x108C0A7]={480,0x108C0AA},
+[0x108C0A8]={480,0x108C0AA},
+[0x108C0A9]={480,0x108C0AA},
+[0x108D049]={480,0x108D04C},
+[0x108E050]={480,0x108E054},
+[0x108E051]={480,0x108E054},
+[0x108F0EC]={480,0x108F0ED},
+[0x108F105]={480,0x108F108},
+[0x10910A0]={480,0x10910A4},
+[0x1091179]={480,0x109117B},
+[0x10911B9]={480,0x10911BA},
+[0x1093016]={600,0x1093017},
+[0x1093062]={600,0x1093063},
+[0x1093077]={600,0x109307A},
+[0x10930EA]={720,0x10930EC},
+[0x1093129]={840,0x109312A},
+[0x1095028]={600,0x109502F},
+[0x109502B]={600,0x109502F},
+[0x109503A]={720,0x1095041},
+[0x1095055]={720,0x1095056},
+[0x1095067]={720,0x109507C},
+[0x1095068]={720,0x109507C},
+[0x1095076]={720,0x109507C},
+[0x109518F]={720,0x1095190},
+[0x1097056]={720,0x1097058},
+[0x1097057]={720,0x1097058},
+[0x1097065]={600,0x1097068},
+[0x109709B]={720,0x109709E},
+[0x109709C]={720,0x109709E},
+[0x10970EE]={840,0x10970F2},
+[0x10970F1]={840,0x10970F2},
+[0x1099022]={960,0x1099023},
+[0x109905B]={960,0x1099060},
+[0x109905F]={960,0x1099060},
+[0x1099064]={960,0x1099060},
+[0x109907B]={960,0x109907D},
+[0x109908B]={960,0x109907D},
+[0x1099095]={960,0x109907D},
+[0x109909C]={960,0x109907D},
+[0x1099184]={960,0x109918C},
+[0x1099186]={960,0x109918C},
+[0x1099188]={960,0x109918C},
+[0x109918D]={960,0x109918C},
+[0x1099190]={960,0x109918C},
+[0x10991AA]={960,0x10991AB},
+[0x109D025]={720,0x109D024},
+[0x109D026]={720,0x109D024},
+[0x109D05F]={720,0x109D05E},
+[0x109D083]={720,0x109D081},
+[0x109D0EF]={720,0x109D0F1},
+[0x109D10C]={720,0x109D10B},
+[0x109D131]={720,0x109D130},
+[0x109E004]={720,0x109E001,0x109E027},
+[0x109E02A]={720,0x109E001,0x109E027},
+[0x109E05A]={960,0x109E05B,0x109E080},
+[0x109E07F]={960,0x109E05B,0x109E080},
+[0x109F047]={960,0x109F04A},
+[0x109F080]={960,0x109F083},
+[0x109F0C3]={960,0x109F0C5},
+[0x109F105]={960,0x109F101},
+[0x10A002E]={960,0x10A0030},
+[0x10A0031]={960,0x10A0030},
+[0x10A003E]={960,0x10A0040},
+[0x10A0056]={960,0x10A0053},
+[0x10A005F]={960,0x10A0053},
+[0x10A00D3]={960,0x10A00DE},
+[0x10A00F4]={960,0x10A010D},
+[0x10A018D]={960,0x10A018E},
+[0x10A0193]={960,0x10A018E},
+[0x10A20C2]={960,0x10A20C3},
+[0x10A20C8]={960,0x10A20C9},
+[0x10A20CD]={960,0x10A20CF},
+[0x10A20D9]={960,0x10A20DA},
+[0x10A703A]={960,0x10A703B},
+[0x10A703E]={960,0x10A7043},
+[0x10A7042]={960,0x10A7043},
+[0x10A70B8]={960,0x10A70B9},
+[0x10A70DE]={960,0x10A70DF},
+[0x10A70E5]={960,0x10A70DF},
+[0x10AB004]={960,0x10AB008},
+[0x10AD0B2]={720,0x10AD09C},
+[0x10AD0B4]={720,0x10AD09C},
+[0x10AD0CE]={720,0x10AD0CF},
+[0x10AD0D3]={720,0x10AD0CF},
+[0x10AD130]={720,0x10AD131},
+[0x10AE03B]={960,0x10AE03C},
+[0x10AE042]={960,0x10AE03C},
+[0x10AE052]={960,0x10AE060},
+[0x10AE05F]={960,0x10AE060},
+[0x10AE0B4]={960,0x10AE0B5},
+[0x10AE0EE]={960,0x10AE0EF},
+[0x10AE119]={960,0x10AE11C},
+[0x10AE11B]={960,0x10AE11C},
+[0x10AE124]={960,0x10AE129},
+[0x10AE128]={960,0x10AE129},
+[0x10AE12C]={960,0x10AE129},
+[0x10B002C]={720,0x10B002F},
+[0x10B0042]={840,0x10B0048},
+[0x10B0047]={840,0x10B0048},
+[0x10B0054]={720,0x10B0057},
+[0x10B0093]={840,0x10B009D},
+[0x10B009A]={840,0x10B009D},
+[0x10B00A8]={840,0x10B00AD},
+[0x10B00AB]={840,0x10B00AD},
+[0x10B00BA]={840,0x10B00BD},
+[0x10B00E0]={960,0x10B00E5},
+[0x10B00F3]={960,0x10B00F4},
+[0x10B012A]={960,0x10B012D},
+[0x10B0132]={960,0x10B0134},
+[0x10B0133]={960,0x10B0134},
+[0x10B013A]={960,0x10B013C},
+[0x10B0142]={960,0x10B0144},
+[0x10B014C]={960,0x10B014D},
+[0x10B015D]={960,0x10B0160},
+[0x10B0191]={960,0x10B0194},
+[0x10B0196]={960,0x10B019A},
+[0x10B0199]={960,0x10B019A},
+[0x10B8002]={720,0x10B8001},
+[0x10B8079]={720,0x10B8077},
+[0x10B80EE]={720,0x10B80EA},
+[0x10BC018]={300,0x10BC01A},
+[0x10BC01C]={300,0x10BC01E},
+[0x10BC020]={300,0x10BC022},
+[0x10BC05E]={300,0x10BC055},
+[0x10BC065]={300,0x10BC066},
+[0x10BC0E0]={300,0x10BC0DB},
+[0x10BC13D]={300,0x10BC13F},
+[0x10BC175]={300,0x10BC179},
+[0x10BC189]={300,0x10BC18C},
+[0x10BC19E]={300,0x10BC1A2},
+[0x10BC1A9]={300,0x10BC1AA},
+[0x10BC1C6]={300,0x10BC1C9},
+[0x10BC1CE]={300,0x10BC1D1},
+[0x10BC1D6]={300,0x10BC1D9},
+[0x10BC1E2]={300,0x10BC1E3},
+[0x10BC1E5]={300,0x10BC1E8},
+[0x10BC1EB]={300,0x10BC1EF},
+[0x10BC1FA]={300,0x10BC1FD},
+[0x10C3075]={960,0x10C3076},
+[0x10C510D]={960,0x10C510E},
+[0x10CC0F4]={960,0x10CC0F5,0x10CC0F7,0x10CC0FB,0x10CC0FD},
+[0x10CC0F6]={960,0x10CC0F5,0x10CC0F7,0x10CC0FB,0x10CC0FD},
+[0x10CC0F8]={960,0x10CC0F5,0x10CC0F7,0x10CC0FB,0x10CC0FD},
+[0x10CC0F9]={960,0x10CC0F5,0x10CC0F7,0x10CC0FB,0x10CC0FD},
+[0x10CC0FA]={960,0x10CC0F5,0x10CC0F7,0x10CC0FB,0x10CC0FD},
+[0x10CC0FC]={960,0x10CC0F5,0x10CC0F7,0x10CC0FB,0x10CC0FD},
+[0x10CC0FE]={960,0x10CC0F5,0x10CC0F7,0x10CC0FB,0x10CC0FD},
+[0x10CC125]={960,0x10CC127},
+[0x10CC12A]={960,0x10CC12E},
+[0x10CC134]={960,0x10CC135},
+[0x10CC13D]={960,0x10CC140},
+[0x10CD064]={960,0x10CD067},
+[0x10CD069]={960,0x10CD067},
+[0x10CD070]={960,0x10CD075},
+[0x10CD074]={960,0x10CD075},
+[0x10CD09F]={960,0x10CD0A6},
+[0x10CD0A0]={960,0x10CD0A6},
+[0x10CD0AA]={960,0x10CD0A6},
+[0x10CD0AD]={960,0x10CD0A6},
+[0x10CD0DE]={960,0x10CD0EA},
+[0x10CD0E2]={960,0x10CD0EA},
+[0x10D0035]={960,0x10D0036},
+[0x10D004E]={960,0x10D0050},
+[0x10D0060]={960,0x10D0061},
+[0x10D0070]={960,0x10D0075},
+[0x10D00D5]={960,0x10D00DB},
+[0x10D00E1]={960,0x10D00E4},
+[0x10D00EC]={960,0x10D00ED},
+[0x10D00F9]={960,0x10D00F6},
+[0x10D00FC]={960,0x10D00F6},
+[0x10D00FF]={960,0x10D00F6},
+[0x10D0102]={960,0x10D00F6},
+[0x10D0106]={960,0x10D00F6},
+[0x10D0128]={960,0x10D012B},
+[0x10D0155]={960,0x10D0154},
+[0x10D0159]={960,0x10D0154},
+[0x10D015D]={960,0x10D0154},
+[0x10D0161]={960,0x10D0154},
+[0x10D0175]={960,0x10D0179},
+[0x10D018E]={960,0x10D0193},
+[0x10D0192]={960,0x10D0193},
+[0x10D0196]={960,0x10D0193},
+[0x10D4025]={840,0x10D4029},
+[0x10D4041]={960,0x10D4048},
+[0x10D4096]={960,0x10D4097},
+[0x10D40AA]={960,0x10D40AE},
+[0x10D40BA]={960,0x10D40BB},
+[0x10D40C8]={960,0x10D40CE},
+[0x10D40CC]={960,0x10D40CE},
+[0x10D40D8]={960,0x10D40BB},
+[0x10D5042]={960,0x10D5043},
+[0x10D5060]={960,0x10D5061},
+[0x10D5077]={960,0x10D5078},
+[0x10D507B]={960,0x10D5078},
+[0x10D5085]={960,0x10D5083},
+[0x10D5099]={960,0x10D509E},
+[0x10D509C]={960,0x10D509E},
+[0x10D50A5]={960,0x10D509A},
+[0x10D50AD]={960,0x10D509A},
+},
+};

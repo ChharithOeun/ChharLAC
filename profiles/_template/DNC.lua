@@ -61,7 +61,7 @@ profile.OnLoad = function()
     gSettings.AllowAddSet = true;
     Core.ensurePlugin('NoBlink');  -- anti-flicker across gear swaps
     if (not Sub.jobLive('DNC')) then
-        print("[Chharizard DNC] WARNING: DNC not yet unlocked on server '"..Sub.server..
+        Sub.echo("[Chharizard DNC] WARNING: DNC not yet unlocked on server '"..Sub.server..
               "' (WoTG content). Profile loaded but you can't play the job here.");
     end
     Sub.echo("[Chharizard DNC] loaded.");

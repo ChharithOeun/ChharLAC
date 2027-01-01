@@ -102,7 +102,9 @@ state.LoadProfile = function(profilePath)
 	gProfile = success();
 	if (gProfile ~= nil) then
         state.ResetSettings();
-        print(chat.header('ChharLAC') .. chat.message('Loaded profile: ') .. chat.color1(2, shortFileName));
+        if (gSettings.Debug) then
+            print(chat.header('ChharLAC') .. chat.message('Loaded profile: ') .. chat.color1(2, shortFileName));
+        end
         if (gProfile.OnLoad ~= nil) and (type(gProfile.OnLoad) == 'function') then
             gProfile.FilePath = profilePath;
             gProfile.FileName = shortFileName;
