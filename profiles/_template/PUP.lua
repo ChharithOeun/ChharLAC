@@ -357,23 +357,28 @@ sets.JA["Role Reversal"]    = {};
 sets.JA["Tactical Switch"]  = {};
 sets.JA["Cooldown"]         = {};
 
--- All Maneuvers get the same gear (Pet: Skill+/Pet: Regain+ pieces on Horizon)
--- Maneuver JA gear.  Each maneuver boosts a pet-side attribute; the Pet:
--- Skill gear on the MASTER's JA swap boosts the magnitude.  Phoenix routes
--- each element to a different pet mod (Fire -> Pet: ATT, Ice -> Pet: INT,
--- Wind -> Pet: EVA/AGI, Earth -> Pet: DEF/VIT, Thunder -> Pet: ACC/DEX,
--- Water -> Pet: Cure Pot/MND, Light -> Pet: MP/healing, Dark -> Pet: MATT).
--- Puppetry Tobe boosts ALL maneuvers evenly (Automaton: All Mag. Skills +5)
--- so it's the common base.  Add element-specific pieces when owned.
-local maneuverBase = { Hands = "Pup. Dastanas" };   -- maneuver bonus, overload threshold +5
-sets.JA["Fire Maneuver"]    = maneuverBase;   -- Pet: ATT -- consider Pantin Taj (STR)
-sets.JA["Ice Maneuver"]     = maneuverBase;   -- Pet: INT
-sets.JA["Wind Maneuver"]    = maneuverBase;   -- Pet: EVA/AGI
-sets.JA["Earth Maneuver"]   = maneuverBase;   -- Pet: DEF/VIT
-sets.JA["Thunder Maneuver"] = maneuverBase;   -- Pet: ACC/DEX
-sets.JA["Water Maneuver"]   = maneuverBase;   -- Pet: Cure Pot/MND
-sets.JA["Light Maneuver"]   = maneuverBase;   -- Pet: healing bias
-sets.JA["Dark Maneuver"]    = maneuverBase;   -- Pet: MATT -- pair with Sharpshot nuke
+-- Maneuver gear.  The pet gains STR/INT/AGI/VIT/DEX/MND/CHR from Fire/Ice/Wind/
+-- Earth/Thunder/Water/Light.  Pup. Dastanas make that bonus bigger and raise the
+-- overload limit.  Burden per maneuver is 20 when your own matching stat is below
+-- the pet's, 14 when it is 4 or more above, so each maneuver wears its stat.
+-- Body is left alone: Pup. Tobe holds up the pet's max HP.  Lists are best first.
+local MANEUVER_RINGS = {
+    STR = { "Triumph Ring +1", "Triumph Ring", "Victory Ring +1", "Victory Ring", "Puissance Ring +1", "Puissance Ring", "Sun Ring", "Courage Ring +1", "Courage Ring" },
+    INT = { "Omn. Ring +1", "Omniscient Ring", "Genius Ring +1", "Genius Ring", "Wisdom Ring +1", "Wisdom Ring", "Zircon Ring", "Kldg. Ring +1", "Knowledge Ring" },
+    AGI = { "Nimble Ring +1", "Nimble Ring", "Celerity Ring +1", "Celerity Ring", "Alacrity Ring +1", "Alacrity Ring", "Jadeite Ring", "Reflex Ring +1", "Reflex Ring" },
+    VIT = { "Robust Ring +1", "Robust Ring", "Vigor Ring +1", "Vigor Ring", "Verve Ring +1", "Verve Ring", "Chrysoberyl Ring", "Stamina Ring +1", "Stamina Ring" },
+    DEX = { "Adroit Ring +1", "Adroit Ring", "Grace Ring +1", "Grace Ring", "Deft Ring +1", "Deft Ring", "Fluorite Ring", "Balance Ring +1", "Balance Ring" },
+    MND = { "Cmn. Ring +1", "Communion Ring", "Serenity Ring +1", "Serenity Ring", "Solace Ring +1", "Solace Ring", "Aquamarine Ring", "Saintly Ring +1", "Saintly Ring" },
+    CHR = { "Heavens Ring +1", "Heavens Ring", "Allure Ring +1", "Allure Ring", "Loyalty Ring +1", "Loyalty Ring", "Moon Ring", "Hope Ring +1", "Hope Ring" },
+};
+sets.JA["Fire Maneuver"] = { Hands = "Pup. Dastanas", Neck = { "Spike Necklace", "Fang Necklace" }, Feet = "Pup. Babouches", Ring1 = MANEUVER_RINGS.STR, Ring2 = MANEUVER_RINGS.STR };
+sets.JA["Ice Maneuver"] = { Hands = "Pup. Dastanas", Legs = "Elder's Braguette", Feet = "Elder's Sandals", Ring1 = MANEUVER_RINGS.INT, Ring2 = MANEUVER_RINGS.INT };
+sets.JA["Wind Maneuver"] = { Hands = "Pup. Dastanas", Head = "Empress Hairpin", Ear1 = "Drone Earring", Ear2 = "Drone Earring", Legs = "Elder's Braguette", Feet = "Elder's Sandals", Ring1 = MANEUVER_RINGS.AGI, Ring2 = MANEUVER_RINGS.AGI };
+sets.JA["Earth Maneuver"] = { Hands = "Pup. Dastanas", Ring1 = MANEUVER_RINGS.VIT, Ring2 = MANEUVER_RINGS.VIT };
+sets.JA["Thunder Maneuver"] = { Hands = "Pup. Dastanas", Head = "Empress Hairpin", Neck = { "Spike Necklace", "Fang Necklace" }, Ring1 = MANEUVER_RINGS.DEX, Ring2 = MANEUVER_RINGS.DEX };
+sets.JA["Water Maneuver"] = { Hands = "Pup. Dastanas", Head = "Pup. Taj", Neck = "Justice Badge", Ear1 = "Geist Earring", Waist = "Friar's Rope", Ring1 = MANEUVER_RINGS.MND, Ring2 = MANEUVER_RINGS.MND };
+sets.JA["Light Maneuver"] = { Hands = "Pup. Dastanas", Head = "Entrancing Ribbon", Neck = "Bird Whistle", Legs = { "Pup. Churidars", "Elder's Braguette" }, Ring1 = MANEUVER_RINGS.CHR, Ring2 = MANEUVER_RINGS.CHR };
+sets.JA["Dark Maneuver"] = { Hands = "Pup. Dastanas" };   -- flat burden, no stat
 
 -- ---------------------------------------------------------------------------
 -- Subjob magic (usually /WHM /NIN /DNC)
@@ -393,30 +398,11 @@ sets.Midcast.Healing  = { Ring1 = "Ether Ring" };
 -- Selindril style: separate sets for pet TP (melee), pet WS, pet magic.
 -- Player's Pet: * bonuses (Pet: Attack, Pet: Acc, Pet: Magic Attack) apply.
 -- ---------------------------------------------------------------------------
-sets.PetTP = {                       -- pet melee attack, worn constantly while pet engaged
-    Body    = "Pup. Tobe",       -- Pet: ATT/stats
-    Hands   = "Summoner's Bracers",  -- Pet: ATT
-    Legs    = "Pantin Churidars",    -- Pet: ATT (era PUP legs)
-    Feet    = "Pup. Babouches",  -- Pet: ACC
-    Back    = "Forager's Mantle",    -- was wrongly in Body; Back slot
-};
+sets.PetTP = { Body = { "Pantin Tobe", "Pup. Tobe" }, Hands = "Pantin Dastanas", Back = "Pantin Cape" };
 
-sets.PetWS = {                       -- pet using a mob-skill / WS
-    Body    = "Pup. Tobe",
-    Hands   = "Summoner's Bracers",
-    Legs    = "Pantin Churidars",
-    Feet    = "Pup. Babouches",
-    Back    = "Forager's Mantle",    -- Pet: ATT/ACC if Amemet not owned
-    Waist   = "Warwolf Belt",    -- +Pet: WSD if available
-};
+sets.PetWS = { Body = { "Pantin Tobe", "Pup. Tobe" }, Back = "Pantin Cape" };
 
-sets.PetSpell = {                    -- pet casting magic (Stormwaker head)
-    Body    = "Pup. Tobe",       -- Pet: MAB
-    Hands   = "Pup. Dastanas",
-    Legs    = "Pup. Churidars",
-    Feet    = "Pup. Babouches",
-    Back    = "Forager's Mantle",
-};
+sets.PetSpell = { Body = "Pup. Tobe", Legs = { "Pantin Churidars", "Pup. Churidars" }, Feet = "Pantin Babouches" };
 
 -- Overdrive overlay -- applied on top of PetTP/PetWS when the Overdrive
 -- buff is up.  Phoenix PUP Overdrive gives +50 Automaton skill for 60s;

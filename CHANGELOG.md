@@ -1,5 +1,15 @@
 # Changelog
 
+## v3.13.0 - 2026-12-31
+
+### Added
+
+- PUP: each maneuver now wears gear for its own stat (Fire STR, Thunder DEX,
+  Wind AGI and so on) plus Pup. Dastanas. Burden drops from 20 to as low as
+  14 per maneuver when your stat is 4 or more above the automaton's.
+- PUP: Pantin pieces that raise the automaton's attack, accuracy, haste and
+  magic are in the pet sets and are worn once you own them.
+
 ## v3.12.0 - 2026-12-31
 
 ### Added
