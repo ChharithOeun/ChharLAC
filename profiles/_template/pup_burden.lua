@@ -156,13 +156,105 @@ local function onManeuver(elem, message, param)
     end
 end
 
+-- ---------------------------------------------------------------------------
+-- Damage tracker: what the automaton did last, and its last hit of each kind
+-- ---------------------------------------------------------------------------
+local PET_MOVES = {
+    [1944] = 'Shield Bash',    [1945] = 'Provoke',         [1946] = 'Shock Absorber', [1947] = 'Flashbulb',
+    [1948] = 'Mana Converter', [1949] = 'Ranged Attack',   [2021] = 'Eraser',         [2031] = 'Reactive Shield',
+    [2068] = 'Economizer',     [2132] = 'Replicator',      [2745] = 'Heat Capacitor', [2746] = 'Barrage Turbine',
+    [2747] = 'Disruptor',      [3485] = 'Regulator',
+};
+local PET_WEAPONSKILLS = {
+    [1940] = 'Chimera Ripper', [1941] = 'String Clipper',  [1942] = 'Arcuballista',   [1943] = 'Slapstick',
+    [2065] = 'Cannibal Blade', [2066] = 'Daze',            [2067] = 'Knockout',       [2299] = 'Bone Crusher',
+    [2300] = 'Armor Piercer',  [2301] = 'Magic Mortar',    [2743] = 'String Shredder', [2744] = 'Armor Shatterer',
+};
+local RANGED_MOVES = { [1949] = true, [2746] = true };
+
+-- Battle message ids, from the Phoenix message list.
+local function ids(...)
+    local t = {};
+    for _, id in ipairs({ ... }) do t[id] = true; end
+    return t;
+end
+local MSG_DAMAGE = ids(1, 2, 67, 77, 157, 185, 187, 197, 227, 252, 264, 265, 274, 281, 317, 352, 353);
+local MSG_STRONG = ids(67, 252, 265, 274, 353);            -- critical hits and magic bursts
+local MSG_HEAL   = ids(7, 24, 103, 238, 263, 306, 367);
+local MSG_MISS   = ids(15, 30, 32, 69, 70, 188, 282, 354);
+local MSG_NOTE   = { [31] = 'Shadow', [75] = 'No effect', [85] = 'Resisted', [114] = 'Failed', [189] = 'No effect',
+                     [284] = 'Resisted', [355] = 'No effect' };
+
+-- Adds up every hit in an action packet.
+local function readHits(e)
+    local function bits(at, len) return ashita.bits.unpack_be(e.data_raw, 0, at, len); end
+    local sum = { damage = 0, heal = 0, chain = 0 };
+    local at = 150;
+    for _ = 1, bits(72, 6) do
+        local results = bits(at + 32, 4);
+        at = at + 36;
+        for _ = 1, results do
+            local param, message = bits(at + 27, 17), bits(at + 44, 10);
+            if (MSG_DAMAGE[message]) then
+                sum.hit = true;
+                sum.damage = sum.damage + param;
+                if (MSG_STRONG[message] or bit.band(bits(at + 17, 5), 2) ~= 0) then sum.strong = true; end
+            elseif (MSG_HEAL[message]) then sum.heal = sum.heal + param;
+            elseif (MSG_MISS[message]) then sum.note = sum.note or 'Miss';
+            else sum.note = sum.note or MSG_NOTE[message]; end
+            local extra = bits(at + 85, 1) == 1;
+            at = at + 86;
+            if (extra) then
+                local kind = bits(at + 27, 10);
+                if (kind >= 288 and kind <= 302) then sum.chain = sum.chain + bits(at + 10, 17); end   -- skillchain
+                at = at + 37;
+            end
+            at = at + 1 + (bits(at, 1) == 1 and 34 or 0);
+        end
+    end
+    return sum;
+end
+
+S.hits = S.hits or {};
+local function onPetAction(e, kind, id)
+    local slot, name;
+    if (kind == 1) then slot = 'melee';
+    elseif (kind == 4) then
+        local spell = AshitaCore:GetResourceManager():GetSpellById(id);
+        slot, name = 'magic', spell and spell.Name[1]:gsub('%z.*$', '') or 'Magic';
+    elseif (kind == 11) then
+        name = PET_WEAPONSKILLS[id] or PET_MOVES[id] or 'Ability';
+        slot = (PET_WEAPONSKILLS[id] and 'ws') or (RANGED_MOVES[id] and 'ranged') or nil;
+    else
+        return;
+    end
+
+    local sum = readHits(e);
+    local hit = {
+        text   = (sum.hit and tostring(sum.damage)) or (sum.heal > 0 and '+' .. sum.heal) or sum.note or '',
+        strong = sum.strong,
+        heal   = not sum.hit and sum.heal > 0,
+        missed = not sum.hit and sum.note ~= nil,
+    };
+    -- Cures and enfeebles are not magic damage, so they leave that number alone.
+    if (slot and (sum.hit or (sum.note and slot ~= 'magic'))) then S.hits[slot] = hit; end
+    if (name) then                                            -- swings have their own number
+        S.lastAction = { name = name, hit = hit, chain = sum.chain };
+    end
+end
+
 local function onAction(e)
+    local pet = gData.GetPet();
+    if (pet and struct.unpack('L', e.data, 0x05 + 1) == pet.Id) then
+        onPetAction(e, ashita.bits.unpack_be(e.data_raw, 10, 2, 4), ashita.bits.unpack_be(e.data_raw, 10, 6, 16));
+        return;
+    end
     local me = AshitaCore:GetMemoryManager():GetParty():GetMemberServerId(0);
     if (struct.unpack('L', e.data, 0x05 + 1) ~= me) then return; end
     if (ashita.bits.unpack_be(e.data_raw, 10, 2, 4) ~= 6) then return; end   -- 6: job ability
     local id = ashita.bits.unpack_be(e.data_raw, 10, 6, 16);
     if (id == 136 or id == 310) then
-        S.casts, S.gain = {}, {};
+        S.casts, S.gain, S.hits, S.lastAction = {}, {}, {}, nil;
         setAll(START_BURDEN);
         S.out = true;
     elseif (id == 139) then
@@ -518,7 +610,8 @@ local function drawContent(dl, x, y, pet)
     local counts, total, overloaded = readBuffs();
     local list = activeManeuvers(counts);
     local ws, bonus, cue = B.nextWeaponskill(pet, counts, list);
-    height = 18 * k + 28 * k + 14 * k + row * 4 + (ws and 18 * k or 0);
+    local line = 15 * k;
+    height = 18 * k + 28 * k + 14 * k + row * 4 + (ws and 18 * k or 0) + 6 * k + line * 3;
     drawWindow(dl, x, y, width, height);
 
     -- Title and maneuver recast
@@ -570,14 +663,38 @@ local function drawContent(dl, x, y, pet)
             write(dl, text, x, y + 3 * k, 12 * k, 0xFFF5D77A - math.floor((1 - glow) * 0x50) * 0x10101);
             writeRight(dl, string.format('TP %d%%', math.floor(pet.TP / 10)), x + width, y + 4 * k, 10 * k, look.text);
         else
-            write(dl, ws, x, y + 4 * k, 10 * k, look.text);
+            write(dl, 'Next: ' .. ws, x, y + 4 * k, 10 * k, look.text);
             if (bonus) then
                 local plus = (S.attach[OPTIC_FIBER] or S.attach[OPTIC_FIBER_2]) and '+' or '';
                 writeRight(dl, string.format('Fire x%s%s', tostring(bonus), plus), x + width, y + 4 * k, 10 * k, GOLD);
-            else
-                writeRight(dl, 'next WS', x + width, y + 4 * k, 10 * k, DIM);
             end
         end
+        y = y + 18 * k;
+    end
+
+    -- Last action, then the last hit of each kind
+    dl:AddRectFilled({ x, y + 3 * k }, { x + width, y + 3 * k + 1 }, colour(0xFFFFFFFF, 0.2));
+    y = y + 6 * k;
+    local function hitColour(hit)
+        return (hit.strong and GOLD) or (hit.heal and 0xFFBFE07D) or (hit.missed and DIM) or look.text;
+    end
+    local last = S.lastAction;
+    write(dl, last and 'Last: ' .. last.name or 'Last: -', x, y, 10 * k, last and look.text or DIM);
+    if (last) then
+        local right = x + width;
+        if (last.chain > 0) then                              -- skillchain damage goes after the hit
+            local chain = ' +' .. last.chain .. ' SC';
+            writeRight(dl, chain, right, y, 10 * k, GOLD);
+            right = right - measure(chain, 10 * k);
+        end
+        writeRight(dl, last.hit.text, right, y, 10 * k, hitColour(last.hit));
+    end
+    for i, kind in ipairs({ { 'Melee', 'melee' }, { 'Ranged', 'ranged' }, { 'Magic', 'magic' }, { 'WS', 'ws' } }) do
+        local cx = x + ((i - 1) % 2) * (cell + 10 * k);
+        local cy = y + line * (1 + math.floor((i - 1) / 2));
+        local hit = S.hits[kind[2]];
+        write(dl, kind[1], cx, cy, 10 * k, DIM);
+        writeRight(dl, hit and hit.text or '-', cx + cell, cy, 10 * k, hit and hitColour(hit) or DIM);
     end
     return width, height;
 end

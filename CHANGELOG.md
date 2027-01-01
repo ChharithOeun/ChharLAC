@@ -1,5 +1,13 @@
 # Changelog
 
+## v3.15.0 - 2026-12-31
+
+### Added
+
+- ChharPUP window: the automaton's last action and its result, plus its last
+  melee, ranged, magic and weaponskill damage. Critical hits, magic bursts
+  and skillchain damage are gold, cures are green.
+
 ## v3.14.0 - 2026-12-31
 
 ### Changed
