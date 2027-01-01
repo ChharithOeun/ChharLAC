@@ -299,6 +299,14 @@ sets.Idle = {
     Feet    = "Pup. Babouches",
 };
 
+-- Picked by level while you are not fighting.  The server takes your weapon off on
+-- every job change, and level sync makes one above the cap useless.  Equip one
+-- yourself and yours stays; /lac fwd weapons goes back to these.
+sets.Weapons = {
+    Main  = { "Tigerfangs", "Bone Patas +1", "Bone Patas", "Mythril Claws", "Claws" },
+    Range = { "Animator +1", "Turbo Animator", "Animator" },
+};
+
 sets.Movement = {};   -- speed gear you own is picked automatically; add pieces to force them
 sets.Mount    = {};   -- worn while riding; fill in what you like
 sets.MovementTown = {};   -- extra pieces while moving in a nation city

@@ -1,5 +1,17 @@
 # Changelog
 
+## v3.13.1 - 2026-12-31
+
+### Fixed
+
+- PUP had no weapon list, so after a job change (the server takes all gear
+  off) it stood there unarmed. `sets.Weapons` now picks the best hand-to-hand
+  weapon and Animator for the current level.
+- `sets.Weapons`: a level sync or cap starting or ending now picks weapons
+  again, even if you had equipped one yourself.
+- Getting pulled while resting during a level sync no longer leaves you with
+  the resting staff.
+
 ## v3.13.0 - 2026-12-31
 
 ### Added

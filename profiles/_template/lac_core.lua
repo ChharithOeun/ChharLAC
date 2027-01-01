@@ -2225,8 +2225,16 @@ local function hasDualWield()
         or (player.SubJob == 'NIN' and player.SubJobSync >= 10);
 end
 
+local _weaponLevel = nil;
 local function equipWeapons(sets)
-    if (not sets.Weapons or Core.ownWeapons) then return; end
+    if (not sets.Weapons) then return; end
+    -- A level sync or cap starting or ending: your own pick may be useless now.
+    local level = gData.GetPlayer().MainJobSync;
+    if (level > 0) then
+        if (_weaponLevel and math.abs(level - _weaponLevel) > 1 and not Core.weaponHeld()) then Core.ownWeapons = false; end
+        _weaponLevel = level;
+    end
+    if (Core.ownWeapons) then return; end
     local set = Core.layer(sets.Weapons);
     if (not hasDualWield()) then set.Sub = nil; end
     local range = gData.GetEquipment().Range;
@@ -2312,12 +2320,20 @@ end
 -- Back on your feet: put your own weapons back.
 local function restoreWeapons(sets)
     if (not Core._restWeapons) then return; end
-    if (sets.Weapons and not Core.ownWeapons and gData.GetPlayer().Status == 'Idle') then   -- picked automatically anyway
-        Core._restWeapons = nil;
-        return;
-    end
     local worn = gData.GetEquipment();
     local main = worn.Main and worn.Main.Name or 'remove';
+    if (sets.Weapons and not Core.ownWeapons) then   -- picked automatically anyway
+        local status = gData.GetPlayer().Status;
+        if (status == 'Engaged' and main == Core._restWeapons.rest) then
+            equipWeapons(sets);   -- pulled while the resting weapon was still out
+            if (Core._restWeapons.Main ~= 'remove') then
+                gFunc.EquipSet({ Main = Core._restWeapons.Main, Sub = Core._restWeapons.Sub });
+            end
+        elseif (status == 'Idle' or status == 'Engaged') then
+            Core._restWeapons = nil;
+        end
+        return;
+    end
     local sub  = worn.Sub and worn.Sub.Name or 'remove';
     if (not Core._restWeapons.rest or (main == Core._restWeapons.Main and sub == Core._restWeapons.Sub)) then
         Core._restWeapons = nil;
