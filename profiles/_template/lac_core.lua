@@ -2322,7 +2322,7 @@ local function restoreWeapons(sets)
     if (not Core._restWeapons) then return; end
     local worn = gData.GetEquipment();
     local main = worn.Main and worn.Main.Name or 'remove';
-    if (sets.Weapons and not Core.ownWeapons) then   -- picked automatically anyway
+    if (sets.Weapons and not Core.ownWeapons and Core.wearable(sets.Weapons).Main) then   -- picked automatically anyway
         local status = gData.GetPlayer().Status;
         if (status == 'Engaged' and main == Core._restWeapons.rest) then
             equipWeapons(sets);   -- pulled while the resting weapon was still out

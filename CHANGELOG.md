@@ -1,5 +1,12 @@
 # Changelog
 
+## v3.13.2 - 2026-12-31
+
+### Fixed
+
+- `sets.Weapons`: when nothing in the list fits your level, the weapon you had
+  before resting comes back instead of leaving the resting staff on.
+
 ## v3.13.1 - 2026-12-31
 
 ### Fixed
