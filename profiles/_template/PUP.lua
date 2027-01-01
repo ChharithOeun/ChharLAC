@@ -41,6 +41,7 @@ profile.Sets = sets;
 local Sub = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/subjob_features.lua');
 local Core = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/_template/lac_core.lua');
 local Burden = dofile(AshitaCore:GetInstallPath() .. 'config/addons/luashitacast/Chharizard_3679/pup_burden.lua');
+Burden.hasDastanas = function() return Core.wearable({ Hands = 'Pup. Dastanas' }).Hands ~= nil; end
 
 -- ---------------------------------------------------------------------------
 -- Runtime config -- edit these OR change via /lac fwd commands.
@@ -836,7 +837,6 @@ ashita.events.register('text_in', 'pup_text_track', function(e)
         elem = elem:lower();
         if (MAN_BUFF[elem]) then
             recordFire(elem);                 -- bump inflight + fireLog
-            Burden.record(elem);              -- bump local burden counter
             lastAnyFire = os.time();
         end
     end
@@ -1002,22 +1002,11 @@ profile._autoTick = function()
             fireLog[#fireLog + 1] = now2;
             firesByElem[elem] = firesByElem[elem] or {};
             firesByElem[elem][#firesByElem[elem] + 1] = now2;
-            -- Seed Burden at queue time with a conservative estimate.  If
-            -- text_in later confirms, we'll have double-counted this fire
-            -- for ~60s before decay evens it out -- which is the SAFE
-            -- direction (over-count burden = fewer fires = no overload).
-            -- If text_in misses, this is the only burden update we'll get.
-            pcall(Burden.record, elem);
             -- SHORT inflight window to prevent re-firing the same tick before
             -- chat confirms.  The full fireLog + Burden.record happen ONLY when
             -- the game actually posts "uses X Maneuver" -- so a failed fire
             -- (resting / status / out of range) never pollutes burden state.
             inflightUntil[elem]  = now2 + 3;
-            -- NOTE: do NOT call Burden.record() here.  Burden gets bumped only
-            -- when the game actually posts "<name> uses X Maneuver" in chat
-            -- (handled by the text_in hook below).  Firing at queue time
-            -- would wrongly inflate burden on failed queues -- resting,
-            -- status disables, out-of-range, etc.
             -- Tag echo with WS-force if we fired because pet is in WS window.
             local _, src = getActivePattern();
             local tag = (cfg.forceWS and pet and pet.TP and pet.TP >= WS_TP_WINDOW_LO
@@ -1248,9 +1237,7 @@ profile.HandleCommand = function(args)
     end
 
     if (sub == 'hud') then
-        local on = Burden.toggleHUD(args[2] == 'on' and true
-                                 or args[2] == 'off' and false
-                                 or nil);
+        local on = Burden.toggleHUD(tri(Burden.visible, args[2] and args[2]:lower()));
         Sub.echo('[PUP] Burden HUD: ' .. (on and 'ON' or 'OFF'));
         return;
     end

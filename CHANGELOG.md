@@ -1,5 +1,24 @@
 # Changelog
 
+## v3.14.0 - 2026-12-31
+
+### Changed
+
+- **ChharPUP window** rebuilt to match XIUI. It reads your XIUI theme, font,
+  colors and scale, and uses the XIUI window art and maneuver icons. Without
+  XIUI it draws a plain classic blue window.
+- It shows the three maneuvers with time left, the overload risk of one more
+  maneuver per element, the next weaponskill and its Flame Holder bonus. At
+  75% pet TP it says when to use Fire.
+
+### Fixed
+
+- Burden follows the Phoenix rules (35 on Activate, 14 to 20 per maneuver by
+  stats, Dark 8 or 14, Heatsink) and is corrected by the overload chance the
+  server sends. It used to add 15 twice per maneuver and never saw Pup.
+  Dastanas, Heatsink or your active maneuvers.
+- `/lac fwd hud off` turned the window on when it was already off.
+
 ## v3.13.2 - 2026-12-31
 
 ### Fixed
