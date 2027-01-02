@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.0.2 - 2027-01-01
+
+### Fixed
+
+- RNG treated the Almogavar Bow as a bow and asked for arrows. It is a crossbow on
+  Phoenix (Marksmanship) and fires bolts.
+- `/lac fwd bow`, `xbow` and `gun` on RNG accept a best-first list and pick the one
+  you can wear at your current level.
+
 ## v4.0.1 - 2027-01-01
 
 ### Fixed

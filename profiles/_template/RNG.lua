@@ -579,6 +579,7 @@ local function detectWeaponType()
     local name = eq.Range.Name:lower();
     -- Check most specific patterns first (crossbow contains "bow" too)
     if (name:find("crossbow")) then return 'xbow'; end
+    if (name:find("almogavar")) then return 'xbow'; end   -- a crossbow despite its name
     if (name:find("zamburak"))  then return 'xbow'; end
     if (name:find("cannon"))    then return 'gun';  end
     if (name:find("culverin"))  then return 'gun';  end
@@ -645,6 +646,7 @@ profile.HandleCommand = function(args)
     local weaponSwap = { bow = ranged.bow, xbow = ranged.xbow, gun = ranged.gun };
     if (weaponSwap[args[1]:lower()]) then
         local weap = weaponSwap[args[1]:lower()];
+        if (type(weap) == 'table') then weap = Core.wearable({ Range = weap }).Range; end   -- best for your level
         if (weap and weap ~= "") then
             gFunc.ForceEquipSet({ Range = weap });
             Sub.echo('[RNG] Weapon: ' .. weap);
