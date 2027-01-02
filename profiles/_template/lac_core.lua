@@ -1382,12 +1382,14 @@ function Core.isPluginLoaded(name)
     return okL and loaded == true;
 end
 
--- Ensure a plugin is loaded.  If already loaded, no-op.  If not, queues
--- a /load <name>.  Used by each profile's OnLoad to pull NoBlink in
--- without the user having to remember to load it.
+-- Loads a plugin only when Core.autoLoadPlugins is true.  Off since v4.0.1:
+-- your startup script decides which plugins run, and a plugin you took out
+-- of it must stay out.
+Core.autoLoadPlugins = false;
 function Core.ensurePlugin(name)
     if (not name) then return; end
     if (Core.isPluginLoaded(name)) then return true; end
+    if (not Core.autoLoadPlugins) then return false; end
     -- Queue the load command; Ashita treats /load as a plugin loader at the
     -- top-level command handler.  Silent -- we don't want OnLoad spam.
     local okQ, chat = pcall(function() return AshitaCore:GetChatManager(); end);
@@ -1401,7 +1403,7 @@ end
 -- calls this once; everything after is job-specific (trainer register,
 -- debug echo, etc.).
 --   gSettings.AllowAddSet toggle (LAC universally needs this)
---   NoBlink pull-in (anti-flicker across swaps)
+--   NoBlink pull-in, only with Core.autoLoadPlugins on
 function Core.onProfileLoad()
     pcall(function() gSettings.AllowAddSet = true; end);
     Core.ensurePlugin('NoBlink');

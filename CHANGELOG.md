@@ -1,5 +1,14 @@
 # Changelog
 
+## v4.0.1 - 2027-01-01
+
+### Fixed
+
+- Job profiles loaded the NoBlink plugin at login even after you removed it from
+  your startup script. ChharLAC no longer loads plugins by itself. To use NoBlink,
+  put `/load noblink` in your startup script.
+- NoBlink 3.2 can crash the game during a gear swap, so check which version you run.
+
 ## v4.0.0 - 2026-12-31
 
 ### Changed

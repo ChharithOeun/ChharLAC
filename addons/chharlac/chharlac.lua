@@ -12,7 +12,6 @@
 --   * Auto-ranged (/chharlac fwd rng toggle) with ammo auto-refresh
 --   * Hidden trainer (/chharlac fwd train toggle) for 8 mage jobs
 --   * Element-matched obi auto-overlay on day/weather
---   * NoBlink plugin auto-load on profile load
 --   * Collapsed HandleDefault to single EquipSet per frame
 addon.name      = 'ChharLAC';
 addon.author    = 'Chharizard (fork of LuAshitacast by Thorny)';

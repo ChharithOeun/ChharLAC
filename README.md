@@ -40,7 +40,7 @@ spell itself.
 | **Element obi auto-overlay** | Karin/Hyorin/etc swap into Waist when day OR weather matches your spell/WS element |
 | **Hidden skillup trainer** | `/chharlac fwd train toggle` — WHM/BLM/BLU/RDM/SCH/SMN/NIN/BRD cycle their skillable spells, rest when MP low, stand when full |
 | **Auto-ranged** | `/chharlac fwd rng toggle` — spams `/ra` every 5s, auto-equips arrows/bullets, handles boomerangs, shuriken stacks, and refresh |
-| **NoBlink auto-load** | Every profile OnLoad pulls in NoBlink.dll if available — character stays visible across swaps |
+| **Works with NoBlink** | Optional. Add `/load noblink` to your startup script; ChharLAC no longer loads it for you |
 | **Collapsed HandleDefault** | One `gFunc.EquipSet` per frame covers Idle + Movement + Resting layers |
 
 ---
@@ -165,7 +165,7 @@ See [MIGRATION.md](MIGRATION.md) for a full walkthrough of the Core API.
    │  │       └── WHM.lua (or empty = uses template)   │
    │  │                                                │
    │  └── plugins/                                     │
-   │      └── NoBlink.dll           ← auto-loaded      │
+   │      └── NoBlink.dll           ← optional         │
    └──────────────────────────────────────────────────┘
 ```
 
@@ -234,6 +234,6 @@ Bug reports: open an issue on
 - Element-matched obi auto-overlay (Phoenix magic.lua anchored)
 - Auto-ranged with ammo refresh covering bows/guns/throwing/boomerangs
 - Hidden skillup trainer across 8 mage jobs
-- NoBlink auto-load on profile load
+- Works with NoBlink when you load it
 
 Full changelog: [CHANGELOG.md](CHANGELOG.md).
